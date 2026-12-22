@@ -33,7 +33,7 @@ class Signal:
 
 @dataclass
 class Anomaly:
-    kind: str  # error, warning, metric, shape, burst, repeat, late, missing, alert
+    kind: str  # error, warning, novel, metric, shape, burst, repeat, late, missing, alert
     time: datetime
     entity: str | None
     summary: str
@@ -177,6 +177,49 @@ class Finder:
                                [(first.source, first.locator, plain[:60])], healthy_until=max(healthy, default=None),
                                count=len(records), last=records[-1].time))
         return out, buckets, groups
+
+    def unfamiliar_logs(self):
+        """Surface a new, unexplained log pattern without assigning it a failure class."""
+        if not self.now:
+            return []
+        by_component = defaultdict(list)
+        for record in self.logs:
+            if record.component:
+                by_component[record.component].append(record)
+        names = {str(self.signal.entity).strip()} if self.signal.entity else set()
+        if not names:
+            for component in by_component:
+                if re.search(r"(?<![\w-])" + re.escape(component) + r"(?![\w-])", self.signal.text, re.I):
+                    names.add(component)
+        normalize = lambda value: re.sub(r"[-_\s]+", "", str(value).lower())
+        wanted = {component for component in by_component if
+                  any(normalize(component) == normalize(name) for name in names)}
+        out = []
+        floor = self.now - GRACE
+        for component in sorted(wanted):
+            rows = [r for r in by_component[component] if r.time <= self.until]
+            future_success = [False] * len(rows)
+            success_seen = False
+            for i in range(len(rows) - 1, -1, -1):
+                future_success[i] = success_seen
+                if SUCCESS.search(rows[i].text) and not self.abnormal(rows[i]):
+                    success_seen = True
+            templates, last_good = set(), None
+            for i, record in enumerate(rows):
+                if record.time > self.now:
+                    break
+                message = clean_message(record)
+                if record.time >= floor and record.level in (None, "INFO", "WARN") and not self.abnormal(record) and \
+                        not FAILURE.search(message) and not SUCCESS.search(record.text) and last_good and \
+                        template(record.text) not in templates and not future_success[i]:
+                    out.append(Anomaly("novel", record.time, component,
+                                       f"{component} emitted an unfamiliar log pattern before the signal", message, 0.5,
+                                       [(record.source, record.locator, message[:80])], healthy_until=last_good.time))
+                    break
+                templates.add(template(record.text))
+                if SUCCESS.search(record.text) and not self.abnormal(record):
+                    last_good = record
+        return out
 
     def current_episode(self, bad, buckets, seen):
         """Keep the failures that lead up to the signal; drop separate ones that were over days earlier."""
