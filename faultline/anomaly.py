@@ -2,7 +2,7 @@
 import re
 import statistics
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from .evidence import STAMP, parse_time, pick, resolve
@@ -163,8 +163,11 @@ class Finder:
         out = []
         for (component, _), records in bad.items():
             first = records[0]
-            healthy = [r.time for r in self.logs if r.component == component and r.time < first.time
-                       and SUCCESS.search(r.text) and not self.abnormal(r) and self.bucket(r.time) != self.bucket(first.time)]
+            before = [r for r in self.logs if r.component == component and r.time < first.time and self.bucket(r.time) != self.bucket(first.time)]
+            sick = {self.bucket(r.time) for r in before if self.abnormal(r)}
+            calm = [r for r in before if self.bucket(r.time) not in sick]
+            # A period with no complaint counts as healthy; a line that says it finished is the better mark.
+            healthy = [r.time for r in calm if SUCCESS.search(r.text)] or [r.time for r in calm]
             level = "error" if first.level == "ERROR" or "Traceback" in first.text else "warning"
             plain = clean_message(first)
             times = "" if len(records) == 1 else f" ({len(records)} times)"
@@ -240,7 +243,8 @@ class Finder:
 
     def measure(self, series):
         """Compare the latest value with the series' own past. Returns a dict, or None without enough past."""
-        points = [p for p in series.points if self.until is None or p.time <= self.until]
+        points = [p if p.time <= self.until else replace(p, time=self.now) for p in series.points
+                  if self.until is None or p.time <= self.until or self.arrived(p)]
         if len(points) < 4:
             return None
         current, past = points[-1], points[:-1]
@@ -269,6 +273,10 @@ class Finder:
             return gap >= 0.05 if max(abs(value), abs(middle)) <= 1 else gap >= 5
         return gap >= 0.2 * abs(middle) if middle else gap >= 1
 
+    def arrived(self, p):
+        """A daily file named after today is already there, even though its day is not over."""
+        return p.locator.startswith("stats:") and p.time - timedelta(days=1) <= self.now
+
     def number_events(self):
         out = {}
         for series in self.store.series:
@@ -295,6 +303,7 @@ class Finder:
                 groups[d.group].append(d)
         for group, files in groups.items():
             files.sort(key=lambda d: d.period)
+            files = [d for d in files if d.rows]
             for old, new in reversed(list(zip(files, files[1:]))):
                 added = sorted(set(new.columns) - set(old.columns))
                 gone = sorted(set(old.columns) - set(new.columns))
@@ -304,8 +313,9 @@ class Finder:
                     continue
                 digits = re.sub(r"\D", "", new.period)
                 when = datetime.strptime(digits, "%Y%m%d").replace(tzinfo=self.now.tzinfo) + timedelta(days=1)
-                if when > self.until:
+                if when > self.until and when - timedelta(days=1) > self.now:
                     continue
+                when = min(when, self.now)
                 parts = ([f"field {', '.join(gone)} disappeared"] if gone else []) + \
                         ([f"field {', '.join(added)} appeared"] if added else []) + \
                         [f"field {c} changed type from {'/'.join(sorted(old.columns[c].kinds))} to "
@@ -367,7 +377,7 @@ def clean_message(record):
     if record.component:
         head = re.sub(r"^[\W_]*(?:[A-Z]+\s+)?(?:\[[\w.-]+-\d+\]\s*)?[\[({]?(?:\w+\.)*" + re.escape(record.component) + r"[\])}]?", "", head.strip(), count=1)
     head = re.sub(r"^\W*(?:\[?\b(?:DEBUG|INFO|WARN(?:ING)?|ERROR|CRITICAL|FATAL|(?<=\[)(?:info|warn|error)\s*(?=\]))\b\s*\]?)?\W*(?:\[?run=[^\]\s]*\]?)?\s*", "", head)
-    head = re.split(r" (?:timestamp|severity|time|level|resource\.type)=", head)[0].strip(" -:|")
+    head = re.split(r" (?:timestamp|severity|time|at|ts|level|service|component|resource\.type)=", head)[0].strip(" -:|")
     return (f"{head[:120]}: {tail}" if tail else head)[:220]
 
 

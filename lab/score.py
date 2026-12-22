@@ -11,7 +11,8 @@ def grade(diagnosis, truth):
         "verdict": diagnosis["verdict"]["decision"] == truth["verdict"],
         "domain": diagnosis["failure_domain"] in ([truth["domain"]] if isinstance(truth["domain"], str) else truth["domain"]),
         # An empty list means the honest answer is that no cause can be named.
-        "root_cause": all(w in said for w in wanted) if wanted else not root,
+        # "a|b" means that either wording is right.
+        "root_cause": all(any(x in said for x in w.split("|")) for w in wanted) if wanted else not root,
     }
 
 

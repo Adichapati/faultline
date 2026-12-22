@@ -151,7 +151,9 @@ COMPONENT_KEYS = ("component", "service", "service_name", "servicename", "functi
                   "job_name", "job_id", "cluster_name", "subscription", "subscription_id", "topic", "topic_id", "dag", "dag_id", "pipeline", "source", "module", "app", "container_name", "pod", "resource_type",
                   "entity", "table", "resource", "resource_name", "host", "hostname", "instance",
                   "node", "application", "process", "system")
-MESSAGE_KEYS = ("message", "msg", "textpayload", "log", "summary", "description", "title", "error", "event", "detail", "text")
+MESSAGE_KEYS = ("message", "msg", "textpayload", "log", "summary", "description", "title", "error", "event", "detail", "text",
+                "subject", "notes", "note", "release_notes", "statement", "ddl", "comment", "reason")
+STATEMENT = re.compile(r"^\s*(?:ALTER|CREATE|DROP|GRANT|REVOKE|TRUNCATE|UPDATE|DELETE|INSERT|MERGE|RENAME)\b", re.I)
 ACTION_KEYS = ("action", "methodname", "method", "operation", "event_type", "eventname", "verb", "change_type", "activity")
 CHANGE_VERB = re.compile(r"\b(creat|updat|delet|set|patch|rotat|revok|disabl|enabl|deploy|releas|rollback|roll|upgrad|"
                          r"modif|chang|alter|drop|grant|remov|add|attach|detach|scal|resiz|migrat|renam|replac|insert|"
@@ -215,6 +217,8 @@ def classify(flat, hint):
     named = pick(flat, ("actor", "principalemail", "resource", "resource_name", "resourcename", "target", "object", "by", "user"))
     if keys & {"sha", "commit", "commit_id", "commit_sha", "commit_hash", "diff", "patch", "files_changed", "changed_files"}:
         return "change"
+    if time and STATEMENT.match(str(pick(flat, ("statement", "ddl", "sql", "query", "command")) or "")):
+        return "change"
     if keys & {"root_cause", "rca", "resolution", "postmortem", "resolved_at", "lessons"} or hint == "ticket":
         return "ticket"
     if keys & {"metric", "metric_name", "series"} and keys & {"value"} and time and not keys & {"threshold", "severity", "rule"}:
@@ -247,7 +251,7 @@ def change_title(flat):
     if action and any(given):
         action += " " + " for ".join(str(x) for x in given if x)
     target = pick(flat, ("resource", "resource_name", "resourcename", "target", "service", "component", "object", "name"))
-    actor = pick(flat, ("actor", "principalemail", "principal", "author", "user", "changed_by", "by"))
+    actor = pick(flat, ("actor", "principalemail", "principal", "author", "user", "changed_by", "by", "who", "applied_by"))
     parts = [action] if action else []
     parts += [f"on {target}" if action else str(target)] if target and str(target) not in str(said) else []
     title = " ".join(parts) + (": " if parts and said else "") + str(said or "")
@@ -318,8 +322,11 @@ class Loader:
         text = decode(raw)
         if text is None:
             return self.store.skipped.append((name, "binary file of an unsupported type"))
-        if text.strip():
-            self.text(name, text, Path(name).suffix.lower())
+        suffix = Path(name).suffix.lower()
+        if text.strip() and text.strip() != "[]":
+            self.text(name, text, suffix)
+        elif suffix in (".json", ".jsonl", ".ndjson", ".csv", ".tsv", ".txt"):
+            self.dataset(name, [])  # an empty delivery is a fact worth comparing with other days
 
     def text(self, name, text, suffix, base=""):
         """Recognise one text body. base prefixes locators for text embedded inside a JSON value."""
@@ -427,6 +434,8 @@ class Loader:
             before = reader.line_num
         if rows and self.wide_metrics(name, rows):
             return
+        if not rows:
+            return self.dataset(name, [])
         self.rows(name, rows, hint)
 
     def wide_metrics(self, name, rows):
@@ -489,7 +498,10 @@ class Loader:
                       "ref": str(pick(safe, ("sha", "commit_sha", "commit_hash", "commit", "commit_id", "id", "change_id"))
                                  or pick(safe, ("version", "revision", "release", "build")) or pick(safe, ("methodname", "operation"))
                                  or pick(safe, ACTION_KEYS) or locator)}
-        self.add(kind, name, locator, describe(safe), time=when, level=find_level(flat),
+        said = describe(safe)
+        if kind == "change" and diff:
+            said = describe({k: v for k, v in safe.items() if str(v) != diff}) + "\n" + diff  # each diff line on its own line
+        self.add(kind, name, locator, said, time=when, level=find_level(flat),
                  component=self.mask(find_component(flat) or "") or None, fields=fields)
         return True
 
@@ -547,6 +559,8 @@ class Loader:
             col.nulls += total - sum(key in r for r in flat_rows)
         stats = {"rows": total, **column_stats(columns, flat_rows)}
         found = re.search(r"\d{4}-?\d{2}-?\d{2}", name)
+        if not rows and not found:
+            return
         self.store.datasets.append(Dataset(name, re.sub(r"\d{4}-?\d{2}-?\d{2}([T_-]?\d{2,6})?", "<date>", name),
                                            found[0] if found else None, total, columns, stats))
 

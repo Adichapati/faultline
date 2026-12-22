@@ -2,12 +2,14 @@
 import re
 from collections import deque
 
+from .evidence import place_of
+
 UP = {"depends_on", "dependson", "upstream", "upstreams", "inputs", "input", "reads", "reads_from", "read_from", "source",
       "sources", "requires", "needs", "parents", "consumes", "source_table", "source_tables", "source_topic", "sql", "query_file",
       "contract", "schema_file", "script", "model", "file", "dependencies", "depends", "after", "subscription", "topic", "topics"}
 DOWN = {"outputs", "output", "writes", "writes_to", "write_to", "target", "targets", "destination", "destinations", "sink",
         "downstream", "downstreams", "output_table", "sink_table", "consumers", "produces", "publishes", "publishes_to", "triggers", "children",
-        "target_table", "destination_table", "consumed_by", "feeds"}
+        "target_table", "destination_table", "consumed_by", "used_by", "shared_by", "feeds"}
 MAPS = {"dependencies": "up", "depends_on": "up", "upstream": "up", "lineage": "up", "downstream": "down", "consumers": "down"}
 NAMES = ("id", "name", "task_id", "job", "job_name", "service", "table", "component", "node", "dag_id", "dag", "pipeline", "workflow",
          "entity", "target", "rule")
@@ -46,7 +48,10 @@ class Graph:
                 if name in places:
                     return name
             probe = probe.rpartition(".")[0]
-        return self.sections.get((source, parent))
+        # A flat settings file belongs to the job it is named after.
+        plain = lambda n: re.sub(r"[-_\s]", "", str(n).lower())
+        own = {plain(p): p for p in places}.get(plain(place_of(source) or ""))
+        return own or self.sections.get((source, parent))
 
     def _walk(self, start, step):
         seen, queue = {}, deque([(start, 0)])

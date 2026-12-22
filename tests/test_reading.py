@@ -82,3 +82,41 @@ class ReadingTest(FolderCase):
         from faultline.anomaly import clean_message
         self.put("x.log", "2026-10-06 08:00:00,001 ERROR sink-a - Failed to write batch\njava.io.IOException: Broken pipe\n\tat a.b.C.d(C.java:10)\n")
         self.assertIn("Broken pipe", clean_message(self.store().of("log")[0]))
+
+
+class WordingTest(FolderCase):
+    def statement(self, extra):
+        from faultline.agent import investigate
+        self.put("app.log", "".join(f"2026-10-{d:02d}T04:00:09Z INFO loader - done\n" for d in range(1, 6)) + "2026-10-06T04:00:05Z ERROR loader - bucket does not exist: cold-store-b\n")
+        self.put("signal.json", {"alert": "loader failed", "fired_at": "2026-10-06T04:10:00Z", "component": "loader"})
+        for path, content in extra.items():
+            self.put(path, content)
+        return investigate(self.root)[0]["root_cause"]["statement"]
+
+    def test_a_diff_without_a_header_keeps_its_first_line(self):
+        said = self.statement({"changes.json": [{"id": "R7", "time": "2026-10-05T12:00:00Z", "service": "loader", "description": "Release 7",
+                                                 "diff": "- BUCKET: cold-store-a\n+ BUCKET: cold-store-b"}]})
+        self.assertIn("In loader, `BUCKET: cold-store-a` became `BUCKET: cold-store-b`", said)
+
+    def test_a_notice_is_not_called_a_change_of_ours(self):
+        said = self.statement({"mail.md": "Date: 2026-09-01\n\nThe bucket cold-store-b will be switched off on 2026-10-06.\n"})
+        self.assertIn("announced", said)
+
+
+class AwfulFolderTest(FolderCase):
+    def test_odd_files_do_not_stop_the_investigation(self):
+        from faultline.agent import investigate
+        self.put("signal.json", {"alert": "loader failed", "fired_at": "2026-10-06T04:10:00Z"})
+        self.put("broken.json", '{"a": [1, 2')
+        self.put("deep.json", "[" * 5000 + "]" * 5000)
+        self.put("mixed.csv", "a,b\n1\n1,2,3\n")
+        self.put("empty.log", "")
+        self.put("odd.yaml", "a: [1, {b: }\n\t- x: y: z\n")
+        self.put("dates.json", [{"time": "9999-99-99T99:99:99Z", "message": None}, {"time": True, "level": 7}])
+        self.put("list.json", [1, "two", None, [3]])
+        (self.root / "blob.bin").write_bytes(bytes(range(256)) * 20)
+        (self.root / "latin.txt").write_bytes("caf\xe9 2026-10-06T04:00:00Z ERROR x\n".encode("latin-1"))
+        (self.root / "bad.db").write_bytes(b"SQLite format 3\0" + b"\1" * 300)
+        report, _ = investigate(self.root)
+        self.assertEqual(report["status"], "awaiting_human_review")
+        self.assertTrue(any("could not be read" in g for g in report["missing_evidence"]))

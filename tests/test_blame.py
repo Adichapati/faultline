@@ -213,3 +213,64 @@ class FalseAlarmTest(Bench):
         self.put("signal.json", {"alert": "loader is late", "component": "loader", "metric": "hours_since_success", "observed": 24, "threshold": 20, "fired_at": "2026-10-06T04:10:00Z"})
         self.cause()
         self.assertEqual((self.report["verdict"]["decision"], self.report["verdict"]["kind"]), ("false_alarm", "transient"))
+
+
+class NamedThingTest(Bench):
+    def test_the_change_that_edits_the_very_thing_the_error_names_is_blamed(self):
+        self.history("cannot find function parseWaybill in module codes")
+        self.put("commits.json", [self.change("aaa0060", "shared/codes.js", "function parseWaybill(x) {", "function readWaybill(x) {"),
+                                  self.change("bbb0061", "shared/colours.js", "const RED = 1", "const RED = 2", when="2026-10-05T13:00:00Z")])
+        self.assertEqual(self.cause()["ref"], "aaa0060")
+        self.assertGreaterEqual(self.report["root_cause"]["confidence"], 0.55)
+
+    def test_a_release_note_can_name_the_failing_field(self):
+        self.history("insert failed: unknown property palletCount")
+        self.put("releases.json", {"releases": [{"service": "scanner", "version": "7.2", "released_at": "2026-10-06T03:00:00Z", "notes": "Send palletCount with each scan"},
+                                                {"service": "portal", "version": "3.3", "released_at": "2026-10-06T03:10:00Z", "notes": "New font"}]})
+        self.assertEqual(self.cause()["ref"], "7.2")
+
+    def test_ddl_history_is_a_list_of_changes(self):
+        rows = [f"2026-10-{d:02d}T08:00:00Z,orders_archive,row_count,{90000 + d if d < 10 else 700}" for d in range(1, 11)]
+        self.put("m.csv", "time,table,metric,value\n" + "\n".join(rows) + "\n")
+        self.put("sql_history.jsonl", "\n".join(json.dumps(x) for x in [
+            {"ts": "2026-10-09T12:00:00Z", "user": "a", "statement": "ALTER TABLE dw.orders_archive SET (retention_days = 7)"},
+            {"ts": "2026-10-09T13:00:00Z", "user": "b", "statement": "CREATE VIEW dw.pets AS SELECT 1"}]))
+        self.put("signal.json", {"alert": "orders_archive shrank", "table": "orders_archive", "metric": "row_count", "observed": 700, "threshold": 80000, "fired_at": "2026-10-10T08:05:00Z"})
+        self.assertIn("retention_days", self.cause()["statement"])
+
+    def test_an_announced_shutdown_is_a_cause(self):
+        self.history("GET https://geo.example/v1/lookup 410 Gone")
+        self.put("mail/notice.md", "From: Geo support\nDate: 2026-09-01\n\nVersion 1 of the lookup service will be switched off on 2026-10-06.\n")
+        self.assertIn("switched off", self.cause()["statement"])
+
+    def test_somebody_elses_unusual_job_can_be_the_cause(self):
+        self.history("query gave up after 600 s waiting for slots, 0 of 50 slots free in pool-main", component="nightly_sum")
+        with open(self.root / "app.log", "a", encoding="utf-8") as fh:
+            fh.write("2026-10-06T03:40:00Z INFO adhoc_991 - query started by research with 900 slots in pool-main\n")
+        self.assertIn("adhoc_991", self.cause()["statement"] + self.report["root_cause"]["ref"])
+
+    def test_a_flat_settings_file_belongs_to_the_job_it_is_named_after(self):
+        rows = [f"2026-10-{d:02d}T03:00:00Z,route_model,duration_minutes,{30 + d % 3 if d < 10 else 150}" for d in range(1, 11)]
+        self.put("m.csv", "time,job,metric,value\n" + "\n".join(rows) + "\n")
+        self.put("jobs/route_model.properties", "engine.exec.workers=2\nengine.exec.retries=3\n")
+        self.put("commits.json", [{**self.change("aaa0070", "jobs/route_model.properties", "engine.exec.workers=40", "engine.exec.workers=2", when="2026-10-09T12:00:00Z"), "subject": "Tidy"}])
+        self.put("signal.json", {"alert": "route_model is slow", "job": "route_model", "metric": "duration_minutes", "observed": 150, "threshold": 60, "fired_at": "2026-10-10T03:10:00Z"})
+        self.assertEqual(self.cause()["ref"], "aaa0070")
+        self.assertEqual(self.report["failure_domain"], "configuration_change")
+
+
+class IncomingDataTest(Bench):
+    def test_an_empty_delivery_is_a_cause(self):
+        for d in range(1, 8):
+            self.put(f"inbox/2026-10-{d:02d}.jsonl", "" if d == 7 else "".join(json.dumps({"id": f"i{d}{i:03d}", "qty": 2}) + "\n" for i in range(50)))
+        self.put("signal.json", {"alert": "no orders today", "fired_at": "2026-10-08T01:00:00Z"})
+        self.assertIn("rows went from a usual 50 to 0", self.cause()["statement"])
+
+    def test_a_value_the_code_does_not_know_is_traced_to_the_data(self):
+        self.history("crashed\nTraceback (most recent call last):\n  File \"/srv/loader/run.py\", line 33, in go\n    x = NAMES[row['kind']]\nKeyError: 'DRONE_DROP'")
+        for d in range(1, 7):
+            self.put(f"inbox/2026-10-{d:02d}.json", [{"id": f"i{d}{i:03d}", "kind": "DRONE_DROP" if d == 6 and i % 8 == 0 else "VAN" if i % 2 else "BIKE"} for i in range(80)])
+        self.put("jobs.yaml", "jobs:\n  - name: loader\n    reads: inbox\n")
+        self.put("commits.json", [self.change("aaa0080", "loader/run.py", "    log('a')", "    log('b')", hunk="@@ -4 +4 @@")])
+        self.assertIn("DRONE_DROP", self.cause()["statement"])
+        self.assertEqual(self.report["root_cause"]["type"], "source_change")

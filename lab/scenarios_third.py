@@ -154,7 +154,7 @@ def vendor_retires_endpoint(f):
     f.put("mail/2026-11-02-vendor.md", "From: FuelWatch support\nDate: 2026-11-02\n\nWe will retire version 1 of the prices API on 2026-12-15. Please move to /v2/prices before then.\n")
     f.put("past_incidents/INC-77.md", "# INC-77 fuel prices late\nRoot cause: the vendor's API was slow during an outage.\nResolution: retried.\n")
     f.put("alert.json", {"name": "fuel_prices is stale", "table": "fuel_prices", "fired_at": "2026-12-15T08:00:00Z", "severity": "medium"})
-    f.truth({"verdict": "real_incident", "domain": "api_dependency", "root": ["410"],
+    f.truth({"verdict": "real_incident", "domain": "api_dependency", "root": ["410|version 1"],
              "summary": "The vendor switched off version 1 of its API, as its mail of 2 November announced. We still call it."})
 
 
