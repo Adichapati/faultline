@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
 from .evidence import STAMP, parse_time, pick, resolve
+from .metric_model import is_anomaly as trained_metric_anomaly, reference_values
 
 GRACE = timedelta(hours=1)  # monitors often fire a little before the last related line is written
 FAILURE = re.compile(r"\b(?:fail\w*|error\w*|exception|denied|refused|time[ds]?[ -]?out|unavailable|reject\w*|rate.?limit\w*|"
@@ -328,10 +329,14 @@ class Finder:
         current, past = points[-1], points[:-1]
         if self.now and len(points) > 2 and self.now - current.time > 3 * max(points[-1].time - points[-2].time, GRACE):
             return None  # the series stops long before the signal
-        odd = lambda v, base: self.differs(series.metric, v, base)
+        def odd(index):
+            history = points[:index]
+            base = [p.value for p in history]
+            return self.differs(series.metric, points[index].value, base, history, points[index].time)
+
         first_bad = len(points) - 1
         # Walk back to the first bad point, always leaving three points of history to compare with.
-        while first_bad > 3 and odd(points[first_bad - 1].value, [p.value for p in points[: first_bad - 1]]) and \
+        while first_bad > 3 and odd(first_bad - 1) and \
                 (close(points[first_bad - 1].value, current.value) or climbing(points, first_bad)) and not usual_for_weekday(points, first_bad - 1):
             first_bad -= 1
         base = [p.value for p in points[:first_bad]]
@@ -339,11 +344,16 @@ class Finder:
         weekday, month = usual_for_weekday(line, first_bad), usual_for_month(line, first_bad)
         seasonal = weekday or month
         return {"series": series, "current": current, "first_bad": points[first_bad], "last_good": points[first_bad - 1],
-                "usual": statistics.median(base), "low": min(base), "high": max(base), "odd": odd(current.value, base),
+                "usual": statistics.median(base), "low": min(base), "high": max(base), "odd": odd(len(points) - 1),
                 "seasonal": seasonal, "season": "on the same weekday" if weekday else "at the same point of the month"}
 
     @staticmethod
-    def differs(metric, value, base):
+    def differs(metric, value, base, history=None, current_time=None):
+        if history is not None and current_time is not None:
+            learned = trained_metric_anomaly(metric, value, reference_values(history, current_time))
+            if learned is not None:
+                return learned
+        # Preserve the prior conservative behavior when the trained profile cannot decide.
         middle = statistics.median(base)
         spread = 1.4826 * statistics.median(abs(v - middle) for v in base)
         gap = abs(value - middle)
