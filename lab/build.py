@@ -4,7 +4,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from .workbench import Workbench
+from .workbench import PlainFolder, Workbench
 
 
 def load(which):
@@ -18,7 +18,8 @@ def build_one(job):
     name, module, out = job
     scenario = importlib.import_module(f"lab.scenarios_{module}").SCENARIOS[name]
     started = time.perf_counter()
-    scenario(Workbench(out, name, seed=f"parcelflow-{name}"))
+    kind = PlainFolder if getattr(scenario, "by_hand", False) else Workbench
+    scenario(kind(out, name, seed=f"parcelflow-{name}"))
     return name, time.perf_counter() - started
 
 

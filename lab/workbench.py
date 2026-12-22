@@ -129,6 +129,25 @@ class Workbench:
         (self.private.parent / f"{self.dir.name}.truth.json").write_text(json.dumps(truth, indent=2), "utf-8")
 
 
+class PlainFolder:
+    """A folder for incidents written by hand rather than produced by the pipeline."""
+
+    def __init__(self, root, name, seed=None):
+        self.dir, self.private = Path(root) / name, Path(root) / ".private"
+        if self.dir.exists():
+            shutil.rmtree(self.dir, onexc=_force_remove)
+        self.dir.mkdir(parents=True)
+        self.private.mkdir(exist_ok=True)
+
+    def put(self, path, content):
+        target = self.dir / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content if isinstance(content, str) else json.dumps(content, indent=2), "utf-8", newline="\n")
+
+    def truth(self, answer):
+        (self.private / f"{self.dir.name}.truth.json").write_text(json.dumps(answer, indent=2), "utf-8")
+
+
 def _force_remove(func, path, _exc):
     os.chmod(path, 0o700)
     func(path)

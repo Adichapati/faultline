@@ -1,0 +1,290 @@
+{
+ "agent": "git tag heldout-frozen",
+ "note": "First run of the frozen agent on incidents it had never seen. lab-08 crashed and counts as wrong.",
+ "rows": [
+  {
+   "incident": "lab-01-revenue",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.73,
+   "seconds": 1.08,
+   "said_cause": "A change caused this. In parcelflow/load.py, `row[\"due_at\"], row.get(\"weight_kg\"), row[\"fee\"], ctx.run_date))` became `row[\"due_at\"], row.get(\"weight_kg\"), row[\"fee\"] * 100, ctx.run_date))` (e898ae0595e8, described as 'Prepare fees for the billing team')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "application_code",
+    "root": [
+     "e898ae0595e8bc497db16e6f4a29aad9f51d28c3"
+    ],
+    "summary": "load.py now stores fees multiplied by 100."
+   }
+  },
+  {
+   "incident": "lab-02-stale",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.4,
+   "seconds": 1.0,
+   "said_cause": "A change caused this. In parcelflow/load.py, `if int(row[\"facility_code\"][3:]) > 90:` was added with 1 more line(s) (75a7c90c5f75, described as 'Check facility numbers while loading')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "application_code",
+    "root": [
+     "75a7c90c5f7569670619f358fdcf91adf2199e0d"
+    ],
+    "summary": "A check added on 13 November assumes numeric facility numbers and crashed when DELX1 arrived."
+   }
+  },
+  {
+   "incident": "lab-03-stale",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "api_dependency",
+   "confidence": 0.28,
+   "seconds": 1.01,
+   "said_cause": "The failure began here: ingest_scans logged: partner_scan_api returned HTTP 503 for page=1 attempt=1 body={\"error\": \"service_unavailable\", \"detail\": \"backend temporarily unavailable\"} (4 times). The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "api_dependency",
+    "root": [
+     "503"
+    ],
+    "summary": "partner_scan_api returned 503 for the whole run. Nothing on our side changed that could cause it."
+   }
+  },
+  {
+   "incident": "lab-04-stale",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.95,
+   "seconds": 0.95,
+   "said_cause": "A change caused this. In config/pipeline.toml, `destination = \"exports\"` became `destination = \"exports_v2\"` (e967b7aafeda, described as 'Publish to the new dashboard folder')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "e967b7aafeda41b010d9243a9a0e02f39d0ea940"
+    ],
+    "summary": "The export destination was changed to a folder that does not exist."
+   }
+  },
+  {
+   "incident": "lab-05-rows",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "schema_contract",
+   "confidence": 0.95,
+   "seconds": 0.92,
+   "said_cause": "The incoming data changed: in landing/scans/2026-11-17.jsonl, field fee changed type from number to str",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "schema_contract",
+    "root": [
+     "fee",
+     "type"
+    ],
+    "summary": "The partner started sending fee as text, so the contract check rejected every row."
+   }
+  },
+  {
+   "incident": "lab-06-revenue",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 1.18,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "data_quality",
+    "root": [
+     "landing/scans"
+    ],
+    "summary": "The partner delivered the day's shipments twice with different scan ids."
+   }
+  },
+  {
+   "incident": "lab-07-stale",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.95,
+   "seconds": 1.01,
+   "said_cause": "A change caused this. In parcelflow/ingest.py, `return f\"wrote landing/scans/{ctx.run_date}.jsonl rows={len(rows)} pages={page}\"` became `return f\"received landing/scans/{ctx.run_date}.jsonl rows={len(rows)} pages={page}\"` (a09ad7430860, described as 'Say 'received' in the ingest summary')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "api_dependency",
+    "root": [
+     "429"
+    ],
+    "summary": "The partner's limit dropped to 4 requests a minute. Our only change that day reworded a log message."
+   }
+  },
+  {
+   "incident": "lab-08-ontime",
+   "verdict": false,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "crashed",
+   "said_domain": "crashed",
+   "confidence": null,
+   "seconds": null,
+   "said_cause": "crashed with IndexError",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "sql_transformation",
+    "root": [
+     "9582ebd437673bad78c74173989a49f85e54e76f"
+    ],
+    "summary": "The comparison now drops the time of day from due_at, so nothing counts as on time."
+   }
+  },
+  {
+   "incident": "lab-09-rows",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "false_alarm",
+   "said_domain": "configuration_change",
+   "confidence": 0.32,
+   "seconds": 0.94,
+   "said_cause": "The alert rule changed, not the data. In config/monitoring.toml, `min = 500` became `min = 900` (e7e77f43fd6d, described as 'Raise the staging minimum')",
+   "truth": {
+    "verdict": "false_alarm",
+    "domain": "configuration_change",
+    "root": [
+     "e7e77f43fd6d3f7d948534639fc006a9ce26e21a"
+    ],
+    "summary": "Sunday volume was normal for a Sunday. The new minimum of 900 is above it."
+   }
+  },
+  {
+   "incident": "lab-10-sparse",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.04,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "unclassified",
+    "root": [],
+    "summary": "Only the numbers are available. They show that data stopped arriving, not why. The honest answer names no cause."
+   }
+  },
+  {
+   "incident": "export-01",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "api_dependency",
+   "confidence": null,
+   "seconds": 0.48,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "api_dependency",
+    "root": [
+     "4378e4368cd310f2a9f90aff1c418700025e7e78"
+    ],
+    "summary": "page_size went from 200 to 10, so one run made 20 times the requests and hit the partner's rate limit."
+   }
+  },
+  {
+   "incident": "export-02",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.44,
+   "seconds": 0.36,
+   "said_cause": "A change caused this. In config/pipeline.toml, `destination = \"exports\"` became `destination = \"exports_v2\"` (e967b7aafeda, described as 'Publish to the new dashboard folder by Chitra M')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "e967b7aafeda41b010d9243a9a0e02f39d0ea940"
+    ],
+    "summary": "The export destination was changed to a folder that does not exist."
+   }
+  },
+  {
+   "incident": "hand-01-airflow",
+   "verdict": false,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "inconclusive",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.05,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "9c1d7e2"
+    ],
+    "summary": "The memory limit went from 4Gi to 512Mi and the transform pod was killed for running out of memory."
+   }
+  },
+  {
+   "incident": "hand-02-stream",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "auth_connectivity",
+   "confidence": 0.87,
+   "seconds": 0.05,
+   "said_cause": "A change caused this. events-consumer: raise batch size from 500 to 600",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "auth_connectivity",
+    "root": [
+     "x509"
+    ],
+    "summary": "The client certificate expired at midnight. The batch-size change the day before is a coincidence."
+   }
+  },
+  {
+   "incident": "hand-03-bigquery",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "cloud_service",
+   "confidence": 0.38,
+   "seconds": 0.05,
+   "said_cause": "The failure began here: bigquery_resource logged: Load job failed: backendError: 503 The service is currently unavailable. Please try again later. (3 times). The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "cloud_service",
+    "root": [
+     "backendError"
+    ],
+    "summary": "BigQuery load jobs failed with 503 backendError in asia-south1. The audit entry concerns another dataset."
+   }
+  }
+ ]
+}
