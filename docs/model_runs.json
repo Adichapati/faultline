@@ -1,0 +1,1451 @@
+[
+ {
+  "run": "1: first run with a real model",
+  "commit": "e781ea8",
+  "model": "qwen3:4b (359d7dd4bcda, Q4_K_M)",
+  "server": "Ollama 0.40.25",
+  "rows": [
+   {
+    "incident": "fifth-hand-01-rollup",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.54
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.61
+    },
+    "model_calls": 3,
+    "tokens_in": 3021,
+    "tokens_out": 1049,
+    "seconds": 39.46
+   },
+   {
+    "incident": "fifth-hand-02-cod",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 2,
+    "tokens_in": 3259,
+    "tokens_out": 491,
+    "seconds": 21.02
+   },
+   {
+    "incident": "fifth-hand-03-orders",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.37
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.47
+    },
+    "model_calls": 3,
+    "tokens_in": 4434,
+    "tokens_out": 958,
+    "seconds": 46.45
+   },
+   {
+    "incident": "fifth-hand-04-photos",
+    "rules_only": {
+     "verdict": true,
+     "domain": false,
+     "root_cause": true,
+     "confidence": 0.47
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": false,
+     "root_cause": true,
+     "confidence": 0.53
+    },
+    "model_calls": 3,
+    "tokens_in": 3864,
+    "tokens_out": 921,
+    "seconds": 37.72
+   },
+   {
+    "incident": "fifth-hand-05-labels",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.43
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.67
+    },
+    "model_calls": 2,
+    "tokens_in": 3433,
+    "tokens_out": 384,
+    "seconds": 17.81
+   },
+   {
+    "incident": "fifth-hand-06-eta",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 3,
+    "tokens_in": 4336,
+    "tokens_out": 983,
+    "seconds": 40.73
+   },
+   {
+    "incident": "fifth-hand-07-geo",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.56
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.81
+    },
+    "model_calls": 3,
+    "tokens_in": 2525,
+    "tokens_out": 596,
+    "seconds": 22.32
+   },
+   {
+    "incident": "fifth-hand-08-reefer",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.89
+    },
+    "model_calls": 2,
+    "tokens_in": 2212,
+    "tokens_out": 480,
+    "seconds": 19.02
+   },
+   {
+    "incident": "fifth-hand-09-docks",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 2637,
+    "tokens_out": 517,
+    "seconds": 21.85
+   },
+   {
+    "incident": "fifth-hand-10-rates",
+    "rules_only": {
+     "verdict": false,
+     "domain": true,
+     "root_cause": false,
+     "confidence": null
+    },
+    "with_model": {
+     "verdict": false,
+     "domain": true,
+     "root_cause": false,
+     "confidence": null
+    },
+    "model_calls": 3,
+    "tokens_in": 2859,
+    "tokens_out": 569,
+    "seconds": 22.37
+   },
+   {
+    "incident": "fifth-hand-11-tracking",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "model_calls": 2,
+    "tokens_in": 1002,
+    "tokens_out": 226,
+    "seconds": 8.34
+   },
+   {
+    "incident": "fifth-hand-12-manifest",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.88
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 2695,
+    "tokens_out": 596,
+    "seconds": 24.33
+   },
+   {
+    "incident": "fifth-lab-01-revenue",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.74
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 2,
+    "tokens_in": 4909,
+    "tokens_out": 572,
+    "seconds": 31.1
+   },
+   {
+    "incident": "fifth-lab-02-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.28
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.29
+    },
+    "model_calls": 2,
+    "tokens_in": 5607,
+    "tokens_out": 692,
+    "seconds": 39.4
+   },
+   {
+    "incident": "fifth-lab-03-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.89
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.77
+    },
+    "model_calls": 3,
+    "tokens_in": 7105,
+    "tokens_out": 1496,
+    "seconds": 74.84
+   }
+  ]
+ },
+ {
+  "run": "2: after stopping agreement from raising confidence",
+  "commit": "4df19f3",
+  "model": "qwen3:4b (359d7dd4bcda, Q4_K_M)",
+  "server": "Ollama 0.40.25",
+  "rows": [
+   {
+    "incident": "export-01",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.84
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.84
+    },
+    "model_calls": 1,
+    "tokens_in": 2050,
+    "tokens_out": 906,
+    "seconds": 45.72
+   },
+   {
+    "incident": "export-02",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.79
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.79
+    },
+    "model_calls": 3,
+    "tokens_in": 7657,
+    "tokens_out": 716,
+    "seconds": 40.14
+   },
+   {
+    "incident": "fifth-hand-01-rollup",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.54
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.54
+    },
+    "model_calls": 3,
+    "tokens_in": 3021,
+    "tokens_out": 1049,
+    "seconds": 50.56
+   },
+   {
+    "incident": "fifth-hand-02-cod",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 2,
+    "tokens_in": 3259,
+    "tokens_out": 491,
+    "seconds": 21.48
+   },
+   {
+    "incident": "fifth-hand-03-orders",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.37
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.37
+    },
+    "model_calls": 3,
+    "tokens_in": 4434,
+    "tokens_out": 960,
+    "seconds": 39.56
+   },
+   {
+    "incident": "fifth-hand-04-photos",
+    "rules_only": {
+     "verdict": true,
+     "domain": false,
+     "root_cause": true,
+     "confidence": 0.47
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": false,
+     "root_cause": true,
+     "confidence": 0.47
+    },
+    "model_calls": 3,
+    "tokens_in": 3714,
+    "tokens_out": 667,
+    "seconds": 26.74
+   },
+   {
+    "incident": "fifth-hand-05-labels",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.43
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.43
+    },
+    "model_calls": 2,
+    "tokens_in": 3433,
+    "tokens_out": 390,
+    "seconds": 16.95
+   },
+   {
+    "incident": "fifth-hand-06-eta",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 3,
+    "tokens_in": 4451,
+    "tokens_out": 1022,
+    "seconds": 42.97
+   },
+   {
+    "incident": "fifth-hand-07-geo",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.56
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.81
+    },
+    "model_calls": 3,
+    "tokens_in": 2525,
+    "tokens_out": 596,
+    "seconds": 22.99
+   },
+   {
+    "incident": "fifth-hand-08-reefer",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 2,
+    "tokens_in": 2212,
+    "tokens_out": 481,
+    "seconds": 19.05
+   },
+   {
+    "incident": "fifth-hand-09-docks",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 3,
+    "tokens_in": 3981,
+    "tokens_out": 735,
+    "seconds": 31.02
+   },
+   {
+    "incident": "fifth-hand-10-rates",
+    "rules_only": {
+     "verdict": false,
+     "domain": true,
+     "root_cause": false,
+     "confidence": null
+    },
+    "with_model": {
+     "verdict": false,
+     "domain": true,
+     "root_cause": false,
+     "confidence": null
+    },
+    "model_calls": 3,
+    "tokens_in": 2859,
+    "tokens_out": 569,
+    "seconds": 22.84
+   },
+   {
+    "incident": "fifth-hand-11-tracking",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "model_calls": 2,
+    "tokens_in": 1002,
+    "tokens_out": 226,
+    "seconds": 8.36
+   },
+   {
+    "incident": "fifth-hand-12-manifest",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.88
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.88
+    },
+    "model_calls": 2,
+    "tokens_in": 2695,
+    "tokens_out": 596,
+    "seconds": 24.99
+   },
+   {
+    "incident": "fifth-lab-01-revenue",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.74
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.74
+    },
+    "model_calls": 2,
+    "tokens_in": 4909,
+    "tokens_out": 743,
+    "seconds": 37.55
+   },
+   {
+    "incident": "fifth-lab-02-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.28
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.28
+    },
+    "model_calls": 2,
+    "tokens_in": 5620,
+    "tokens_out": 884,
+    "seconds": 48.18
+   },
+   {
+    "incident": "fifth-lab-03-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.89
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.89
+    },
+    "model_calls": 1,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "seconds": 10.46
+   },
+   {
+    "incident": "hand-01-airflow",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 3606,
+    "tokens_out": 673,
+    "seconds": 35.16
+   },
+   {
+    "incident": "hand-02-stream",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.57
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.57
+    },
+    "model_calls": 3,
+    "tokens_in": 3913,
+    "tokens_out": 851,
+    "seconds": 34.83
+   },
+   {
+    "incident": "hand-03-bigquery",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.55
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.78
+    },
+    "model_calls": 3,
+    "tokens_in": 4406,
+    "tokens_out": 605,
+    "seconds": 25.9
+   },
+   {
+    "incident": "lab-01-revenue",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.38
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.38
+    },
+    "model_calls": 3,
+    "tokens_in": 7267,
+    "tokens_out": 1217,
+    "seconds": 62.57
+   },
+   {
+    "incident": "lab-02-stale",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 5693,
+    "tokens_out": 574,
+    "seconds": 33.27
+   },
+   {
+    "incident": "lab-03-stale",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.54
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.54
+    },
+    "model_calls": 2,
+    "tokens_in": 6675,
+    "tokens_out": 667,
+    "seconds": 40.77
+   },
+   {
+    "incident": "lab-04-stale",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 3,
+    "tokens_in": 6806,
+    "tokens_out": 931,
+    "seconds": 46.8
+   },
+   {
+    "incident": "lab-05-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 4674,
+    "tokens_out": 347,
+    "seconds": 21.79
+   },
+   {
+    "incident": "lab-06-revenue",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.93
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.91
+    },
+    "model_calls": 3,
+    "tokens_in": 8343,
+    "tokens_out": 811,
+    "seconds": 51.11
+   },
+   {
+    "incident": "lab-07-stale",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.48
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.48
+    },
+    "model_calls": 2,
+    "tokens_in": 6607,
+    "tokens_out": 476,
+    "seconds": 32.85
+   },
+   {
+    "incident": "lab-08-ontime",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.48
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.26
+    },
+    "model_calls": 2,
+    "tokens_in": 4380,
+    "tokens_out": 461,
+    "seconds": 27.91
+   },
+   {
+    "incident": "lab-09-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 3852,
+    "tokens_out": 402,
+    "seconds": 22.66
+   },
+   {
+    "incident": "lab-10-sparse",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": false,
+     "root_cause": true,
+     "confidence": null
+    },
+    "model_calls": 2,
+    "tokens_in": 2785,
+    "tokens_out": 939,
+    "seconds": 42.4
+   }
+  ]
+ },
+ {
+  "run": "3: after holding suggestions to the same bar",
+  "commit": "ad756c5",
+  "model": "qwen3:4b (359d7dd4bcda, Q4_K_M)",
+  "server": "Ollama 0.40.25",
+  "rows": [
+   {
+    "incident": "export-01",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.84
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.84
+    },
+    "model_calls": 1,
+    "tokens_in": 2050,
+    "tokens_out": 875,
+    "seconds": 42.67
+   },
+   {
+    "incident": "export-02",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.79
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.79
+    },
+    "model_calls": 2,
+    "tokens_in": 5005,
+    "tokens_out": 508,
+    "seconds": 27.36
+   },
+   {
+    "incident": "fifth-hand-01-rollup",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.54
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.54
+    },
+    "model_calls": 3,
+    "tokens_in": 2868,
+    "tokens_out": 1068,
+    "seconds": 45.62
+   },
+   {
+    "incident": "fifth-hand-02-cod",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 2,
+    "tokens_in": 3259,
+    "tokens_out": 491,
+    "seconds": 23.49
+   },
+   {
+    "incident": "fifth-hand-03-orders",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.37
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.37
+    },
+    "model_calls": 3,
+    "tokens_in": 4434,
+    "tokens_out": 960,
+    "seconds": 47.88
+   },
+   {
+    "incident": "fifth-hand-04-photos",
+    "rules_only": {
+     "verdict": true,
+     "domain": false,
+     "root_cause": true,
+     "confidence": 0.47
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": false,
+     "root_cause": true,
+     "confidence": 0.47
+    },
+    "model_calls": 3,
+    "tokens_in": 3720,
+    "tokens_out": 739,
+    "seconds": 35.76
+   },
+   {
+    "incident": "fifth-hand-05-labels",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.43
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.43
+    },
+    "model_calls": 2,
+    "tokens_in": 3433,
+    "tokens_out": 384,
+    "seconds": 21.73
+   },
+   {
+    "incident": "fifth-hand-06-eta",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 3,
+    "tokens_in": 4336,
+    "tokens_out": 983,
+    "seconds": 48.42
+   },
+   {
+    "incident": "fifth-hand-07-geo",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.56
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": false,
+     "confidence": 0.56
+    },
+    "model_calls": 3,
+    "tokens_in": 2316,
+    "tokens_out": 561,
+    "seconds": 23.09
+   },
+   {
+    "incident": "fifth-hand-08-reefer",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.86
+    },
+    "model_calls": 2,
+    "tokens_in": 2212,
+    "tokens_out": 480,
+    "seconds": 22.95
+   },
+   {
+    "incident": "fifth-hand-09-docks",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 2637,
+    "tokens_out": 517,
+    "seconds": 23.79
+   },
+   {
+    "incident": "fifth-hand-10-rates",
+    "rules_only": {
+     "verdict": false,
+     "domain": true,
+     "root_cause": false,
+     "confidence": null
+    },
+    "with_model": {
+     "verdict": false,
+     "domain": true,
+     "root_cause": false,
+     "confidence": null
+    },
+    "model_calls": 3,
+    "tokens_in": 2859,
+    "tokens_out": 569,
+    "seconds": 24.85
+   },
+   {
+    "incident": "fifth-hand-11-tracking",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "model_calls": 2,
+    "tokens_in": 1002,
+    "tokens_out": 226,
+    "seconds": 9.09
+   },
+   {
+    "incident": "fifth-hand-12-manifest",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.88
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.88
+    },
+    "model_calls": 2,
+    "tokens_in": 2710,
+    "tokens_out": 630,
+    "seconds": 29.5
+   },
+   {
+    "incident": "fifth-lab-01-revenue",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.74
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.74
+    },
+    "model_calls": 2,
+    "tokens_in": 4909,
+    "tokens_out": 572,
+    "seconds": 34.1
+   },
+   {
+    "incident": "fifth-lab-02-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.28
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.28
+    },
+    "model_calls": 2,
+    "tokens_in": 5607,
+    "tokens_out": 692,
+    "seconds": 41.73
+   },
+   {
+    "incident": "fifth-lab-03-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.89
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.57
+    },
+    "model_calls": 3,
+    "tokens_in": 7105,
+    "tokens_out": 1496,
+    "seconds": 79.3
+   },
+   {
+    "incident": "hand-01-airflow",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 3606,
+    "tokens_out": 822,
+    "seconds": 47.46
+   },
+   {
+    "incident": "hand-02-stream",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.57
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.57
+    },
+    "model_calls": 3,
+    "tokens_in": 3935,
+    "tokens_out": 895,
+    "seconds": 45.54
+   },
+   {
+    "incident": "hand-03-bigquery",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.55
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.55
+    },
+    "model_calls": 3,
+    "tokens_in": 3972,
+    "tokens_out": 576,
+    "seconds": 27.01
+   },
+   {
+    "incident": "lab-01-revenue",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.38
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.38
+    },
+    "model_calls": 3,
+    "tokens_in": 7267,
+    "tokens_out": 1217,
+    "seconds": 75.17
+   },
+   {
+    "incident": "lab-02-stale",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 5693,
+    "tokens_out": 574,
+    "seconds": 37.85
+   },
+   {
+    "incident": "lab-03-stale",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.54
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.54
+    },
+    "model_calls": 2,
+    "tokens_in": 6675,
+    "tokens_out": 667,
+    "seconds": 46.07
+   },
+   {
+    "incident": "lab-04-stale",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 3,
+    "tokens_in": 6806,
+    "tokens_out": 931,
+    "seconds": 54.34
+   },
+   {
+    "incident": "lab-05-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 4674,
+    "tokens_out": 347,
+    "seconds": 23.03
+   },
+   {
+    "incident": "lab-06-revenue",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.93
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.93
+    },
+    "model_calls": 3,
+    "tokens_in": 8343,
+    "tokens_out": 811,
+    "seconds": 51.04
+   },
+   {
+    "incident": "lab-07-stale",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.48
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.48
+    },
+    "model_calls": 2,
+    "tokens_in": 6607,
+    "tokens_out": 476,
+    "seconds": 34.34
+   },
+   {
+    "incident": "lab-08-ontime",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.48
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.48
+    },
+    "model_calls": 2,
+    "tokens_in": 4380,
+    "tokens_out": 461,
+    "seconds": 28.24
+   },
+   {
+    "incident": "lab-09-rows",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": 0.95
+    },
+    "model_calls": 2,
+    "tokens_in": 3852,
+    "tokens_out": 402,
+    "seconds": 23.81
+   },
+   {
+    "incident": "lab-10-sparse",
+    "rules_only": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "with_model": {
+     "verdict": true,
+     "domain": true,
+     "root_cause": true,
+     "confidence": null
+    },
+    "model_calls": 2,
+    "tokens_in": 2785,
+    "tokens_out": 956,
+    "seconds": 42.86
+   }
+  ]
+ }
+]

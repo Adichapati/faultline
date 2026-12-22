@@ -39,7 +39,34 @@ The first three were counted as wrong. They are also the three answers above 70%
 
 ## What changed after the final run
 
-One thing. The agent now prints a change's number and the text of a `change` column. That is a reporting fix of five lines in `faultline/evidence.py`. The reasoning is as it was at `blind5-frozen`. With the fix, the final set scores 14/15, 14/15 and 12/15, but **that is not a blind result**, so 9/15 stays as the headline.
+Two things, neither of which changes how a cause is judged:
+
+- The agent now prints a change's number and the text of a `change` column. This is a reporting fix of five lines in `faultline/evidence.py`.
+- Reports no longer depend on the order in which Python happens to walk a set. Before this, one report of the 81 listed three pieces of evidence in a different order from run to run. Its conclusion was always the same.
+
+The optional model also changed (see below), but it is off by default. With the reporting fix, the final set scores 14/15, 14/15 and 12/15, but **that is not a blind result**, so 9/15 stays as the headline.
+
+## The optional model
+
+We tested the agent with a real language model, `qwen3:4b`, running through Ollama on a laptop. These are not blind results, because we fixed problems between the runs.
+
+| Run | Incidents | Root cause, rules only | Root cause, with model | What we saw |
+|---|---|---|---|---|
+| 1 | Final set | 12/15 | 12/15 | Confidence rose on 9 incidents, and in 2 of them the named cause was wrong. |
+| 2 | Final set | 12/15 | 12/15 | One wrong answer still rose from 56% to 81%. |
+| 2 | First set | 15/15 | **14/15** | The model suggested an ordinary log line as the cause. It also made one failure domain wrong. |
+| 3 | Final set | 12/15 | 12/15 | One right answer became less sure, from 89% to 57%. |
+| 3 | First set | 15/15 | 15/15 | Nothing changed. |
+
+The 12/15 includes the reporting fix described above. Before run 1, the feature did not work at all: the model spent its whole reply on thinking and never answered. Our stand-in server had not shown that.
+
+The runs led to these rules:
+
+- Thinking is turned off, because an unfinished thought is not an answer.
+- A model's agreement cannot raise confidence or get a weak cause named. Its doubt can lower confidence.
+- A cause that it suggests cannot be a message about the failure, or a line that is logged regularly.
+
+A larger model might do better. We have not tested one. Every row is in [model_runs.json](model_runs.json).
 
 ## Limits of this test
 

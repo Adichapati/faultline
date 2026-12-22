@@ -76,13 +76,13 @@ The guard protects against mistakes in the agent. It is not a sandbox against ho
 
 ## 6. The optional model
 
-With `--model`, a language model gets the candidates and the cited evidence, already masked. It may suggest searches, give an opinion on a cause, or suggest a cause that was missed. Each quote must match the evidence word for word or it is thrown away. An opinion moves a score by one point at most. A suggested cause faces the same tests as the others. If the model fails, the rules carry on alone.
+With `--model`, a language model gets the candidates and the cited evidence, already masked. It may suggest searches, give an opinion on a cause, or suggest a cause that was missed. Each quote must match the evidence word for word or it is thrown away. A suggested cause faces the same tests as the others. The model's doubt can lower confidence, but its agreement cannot raise it, because an opinion is not evidence. If the model fails, the rules carry on alone.
 
-This path has been tested only with a stand-in server, not with a real model.
+We tested this with a real model, `qwen3:4b`, on 30 incidents. All 30 got the same answers with and without it, so it is off by default.
 
 ## 7. Testing
 
-- **Unit and end-to-end tests:** 113, all passing.
+- **Unit and end-to-end tests:** 123, all passing.
 - **A lab:** a real pipeline with an API, a database, SQL and git history. It is run, broken in different ways and run again, so its logs and errors are real.
 - **Blind sets:** five sets of 15 incidents, each run once on a frozen agent. The last scored 14/15 on the verdict, 14/15 on the domain and 9/15 on the root cause. [RESULTS.md](RESULTS.md) has every set and every miss in the last one.
 

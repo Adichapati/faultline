@@ -74,7 +74,9 @@ The agent was tested blind on five sets of 15 incidents. Before each set was wri
 
 FaultLine works without a language model, and all the scores above are without one. With `--model`, it can ask one for a second opinion through any OpenAI-style endpoint, such as Ollama. The model can suggest searches and causes. Its quotes are checked against the evidence and its influence is capped.
 
-**This has only been tested against a stand-in server, never with a real model.** We make no claim that it improves results.
+**It did not improve the results, so it is off by default.** We tested it with `qwen3:4b` on 30 incidents. All 30 got the same answers with and without it. [The results page](docs/RESULTS.md#the-optional-model) says what we tried and what went wrong.
+
+To try it, install [Ollama](https://ollama.com), then run `ollama pull qwen3:4b` and `python run.py --set fifth --model`. On a laptop with a 4 GB graphics card, each incident takes about half a minute.
 
 ## Known limits
 
@@ -89,7 +91,7 @@ FaultLine works without a language model, and all the scores above are without o
 |---|---|
 | `faultline/` | The agent |
 | `lab/` | The pipeline that gets broken, the incidents and their answer keys, and the scorer |
-| `tests/` | 113 tests |
+| `tests/` | 123 tests |
 | `docs/` | [Design](docs/DESIGN.md), [results](docs/RESULTS.md), [declaration of models, tools and totals](docs/DECLARATION.md), and the raw blind results |
 | `examples/` | Finished investigations |
 
