@@ -120,3 +120,21 @@ class AwfulFolderTest(FolderCase):
         report, _ = investigate(self.root)
         self.assertEqual(report["status"], "awaiting_human_review")
         self.assertTrue(any("could not be read" in g for g in report["missing_evidence"]))
+
+
+class ChangeLabelTest(FolderCase):
+    def changes(self, content, name="changes.json"):
+        self.put(name, content)
+        return [(r.fields["ref"], r.fields["message"]) for r in load(self.root).of("change")]
+
+    def test_the_number_people_use_for_a_change_is_kept(self):
+        when, diff = "2026-10-05T12:00:00Z", "--- a/x.py\n+++ b/x.py\n@@ -1 +1 @@\n-a\n+b"
+        for key in ("number", "iid", "pr_number"):
+            self.assertEqual(self.changes([{key: 77, "merged_at": when, "title": "Tidy", "diff": diff}])[0][0], "77", key)
+
+    def test_a_commit_hash_still_comes_first(self):
+        self.assertEqual(self.changes([{"number": 77, "sha": "abc1234", "date": "2026-10-05T12:00:00Z", "message": "Tidy"}])[0][0], "abc1234")
+
+    def test_a_change_column_says_what_was_done(self):
+        said = self.changes("deployed_at,service,change\n2026-10-05T12:00:00Z,sorter,image tag 3 -> 4\n", "deployments.csv")[0][1]
+        self.assertIn("image tag 3 -> 4", said)

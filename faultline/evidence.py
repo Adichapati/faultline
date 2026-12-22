@@ -255,7 +255,7 @@ def before_after(flat):
 
 def change_title(flat):
     """What was done, to what, by whom, using whichever of these the entry records."""
-    said = pick(flat, MESSAGE_KEYS)
+    said = pick(flat, MESSAGE_KEYS) or pick(flat, ("change", "changes"))
     moved = before_after(flat)
     if moved:
         said = (f"{said}: " if said else "") + "{} went from {} to {}".format(*moved)
@@ -509,7 +509,8 @@ class Loader:
             listed += [l[6:] for l in diff.splitlines() if l.startswith(("+++ b/", "--- a/"))]
             listed += [str(v) for k, v in safe.items() if re.search(r"files?\w*\.\d+(\.(path|name|file\w*))?$", k)]
             fields = {**safe, "files": list(dict.fromkeys(listed)), "message": change_title(safe),
-                      "ref": str(pick(safe, ("sha", "commit_sha", "commit_hash", "commit", "commit_id", "id", "change_id"))
+                      "ref": str(pick(safe, ("sha", "commit_sha", "commit_hash", "commit", "commit_id", "id", "change_id", "number", "change_number",
+                                          "iid", "pr_number", "pull_request", "merge_request", "ticket"))
                                  or pick(safe, ("version", "revision", "release", "build")) or pick(safe, ("methodname", "operation"))
                                  or pick(safe, ACTION_KEYS) or locator)}
         said = describe(safe)
