@@ -1,0 +1,708 @@
+"""Hypotheses, the tests that support or refute them, the verdict, severity and confidence.
+
+Every rule here is about kinds of evidence (timing, dependency, shared identifiers), never about a
+particular incident. Points and vocabulary live in knowledge.json.
+"""
+import json
+import math
+import re
+from collections import Counter
+from dataclasses import dataclass, field
+from datetime import timedelta
+from pathlib import Path
+
+from .anomaly import Finder, close, fmt
+from .evidence import ACTION_KEYS, STAMP, TIME_KEYS, find_component, parse_time, pick
+from .graph import section_of, short
+
+KNOW = json.loads((Path(__file__).parent / "knowledge.json").read_text("utf-8"))
+W, LIMITS = KNOW["weights"], KNOW["limits"]
+DOMAINS = {k: [re.compile(r"(?<![A-Za-z0-9])(?:" + t + r")(?![A-Za-z0-9])", re.I) for t in v["terms"]] for k, v in KNOW["domains"].items()}
+PLANNED = re.compile(r"(?<![a-z])(?:" + KNOW["planned_words"] + ")", re.I)
+OUTSIDE = re.compile(r"(?<![A-Za-z0-9])(?:" + KNOW["outside_words"] + r")(?![A-Za-z0-9])", re.I)
+INSTRUCTIONS = [re.compile(p, re.I | re.S) for p in KNOW["instruction_patterns"]]
+COMMON = set("the and for with from that this was were not are has have but when after before into over than then error errors "
+             "failed failure info warn warning task run date time index file line true false null none select where message "
+             "status name value type data log logs diff mode detail user users rows row http https www com example json text "
+             "import return self def class git new old add added remove removed change changed update updated set get id "
+             "main version start started finished succeeded request requests alert timestamp severity resource repo src app "
+             "workspace lib usual appeared disappeared logged similar times period count".split())
+
+
+@dataclass
+class Test:
+    name: str
+    outcome: str  # supports, refutes, unknown
+    points: float
+    finding: str
+    cites: list = field(default_factory=list)
+
+
+@dataclass
+class Candidate:
+    kind: str  # change, source_change, condition
+    ref: str
+    title: str
+    time: object
+    text: str
+    nodes: set
+    cites: list
+    record: object = None
+    anomaly: object = None
+    files: list = field(default_factory=list)
+    tests: list = field(default_factory=list)
+    shared: list = field(default_factory=list)
+    probability: float = 0.0
+
+    @property
+    def score(self):
+        return sum(t.points for t in self.tests)
+
+
+# ---------------------------------------------------------------- words and links
+
+
+def tokens(text):
+    """Identifiers and meaningful numbers in a text, lower-cased."""
+    text = STAMP.sub(" ", text)
+    out = set()
+    for key, value in re.findall(r"([A-Za-z_][\w.]*)\s*[=:]\s*\"?(-?\d+(?:\.\d+)?)\b", text):
+        out.add(f"{key.split('.')[-1].lower()}={float(value):g}")
+    for word in re.findall(r"[A-Za-z_][\w]*(?:[.\-:@/][\w]+)*", text):
+        low = word.lower().strip("_")
+        parts = [low, *re.split(r"[.:@/]", low)]
+        out.update(p for p in parts if len(p) >= 3 and p not in COMMON and not re.fullmatch(r"[0-9a-f]{7,}|[a-z]?\d+", p))
+    out.update(f"#{float(n):g}" for n in re.findall(r"(?<![\w.\-:/])\d{3,}(?:\.\d+)?(?![\w\-:/])", text)
+               if not re.fullmatch(r"(?:19|20)\d\d", n))
+    return out
+
+
+def changed_lines(text):
+    return [l for l in text.splitlines() if re.match(r"[+-](?![+-]{2} )", l)]
+
+
+def moved_tokens(text):
+    """Tokens a diff adds or removes, ignoring those on both sides."""
+    lines = changed_lines(text)
+    plus = tokens("\n".join(l[1:] for l in lines if l[0] == "+"))
+    minus = tokens("\n".join(l[1:] for l in lines if l[0] == "-"))
+    return plus ^ minus, plus | minus
+
+
+class Case:
+    """Everything known about one incident, with helpers that relate its parts."""
+
+    def __init__(self, store, graph, signal, anomalies):
+        self.store, self.graph, self.signal, self.anomalies = store, graph, signal, anomalies
+        self.finder = Finder(store, signal)
+        self.components = {r.component for r in store.of("log") if r.component}
+        self.known = {n for n in graph.nodes | self.components | set(graph.sections.values()) if n}
+        self.signal_nodes = self.nodes_in(" ".join(filter(None, [signal.entity, signal.text]))) | (
+            {self.node_of(signal.entity)} if signal.entity else set())
+        self.signal_nodes.discard(None)
+        self.origins = self._origins()
+        self.onset, self.healthy_until = self._window()
+        self._document_frequency()
+
+    def node_of(self, name):
+        if not name:
+            return None
+        lookup = {k.lower(): k for k in self.known}
+        probe = name.lower()
+        while probe:
+            if probe in lookup:
+                return lookup[probe]
+            probe = probe.rpartition(".")[0]
+        return name
+
+    def nodes_in(self, text):
+        found = self.graph.named_in(text)
+        low = text.lower()
+        found |= {c for c in self.components if len(c) > 3 and c.lower() in low
+                  and re.search(r"(?<![\w-])" + re.escape(c) + r"(?![\w-])", text, re.I)}
+        return found
+
+    def related(self, node, targets):
+        """Distance from node down to the nearest target, or None if nothing connects them."""
+        if node in targets:
+            return 0
+        reach = self.graph.downstream(node)
+        return min((reach[t] for t in targets if t in reach), default=None)
+
+    def place(self, a):
+        """The step or table an anomaly belongs to. Cloud logs often carry only a resource type, so fall back on
+        whatever the message itself names."""
+        node = self.node_of(a.entity)
+        if node in self.graph.nodes:
+            return node
+        named = self.graph.named_in(a.text)
+        first = sorted(n for n in named if not set(self.graph.upstream(n)) & (named - {n}))
+        return first[0] if first else node
+
+    def relevant(self, a):
+        """False only when the evidence shows that the anomaly has nothing to do with the alert."""
+        node = self.place(a)
+        return node is None or node not in self.graph.nodes or self.connected(node)
+
+    def _origins(self):
+        """Abnormal places with nothing abnormal upstream of them: where the trouble enters."""
+        solid = [a for a in self.anomalies if a.kind in ("error", "warning", "metric", "shape") and a.entity]
+        near = [a for a in solid if self.relevant(a)]
+        solid = near or solid
+        places = {self.place(a) for a in solid}
+        first = {p for p in places if not (set(self.graph.upstream(p)) & (places - {p}))}
+        return first or places or set(self.signal_nodes)
+
+    def connected(self, node):
+        if not self.signal_nodes or node is None:
+            return True
+        if node in self.signal_nodes:
+            return True
+        around = set(self.graph.upstream(node)) | set(self.graph.downstream(node))
+        return bool(around & self.signal_nodes)
+
+    def at_origin(self, a):
+        return a.entity is None or self.place(a) in self.origins
+
+    def _window(self):
+        first = [a for a in self.anomalies if a.kind in ("error", "warning", "metric", "shape") and self.at_origin(a)]
+        exact = [a.time for a in first if a.exact_time]
+        onset = min(exact, default=self.signal.time or min((a.time for a in first), default=None))
+        healthy = [a.healthy_until for a in first if a.healthy_until and a.healthy_until < onset] if onset else []
+        measured = self.measured()
+        if not first and measured:
+            healthy.append(measured["last_good"].time)
+        return onset, max(healthy, default=None)
+
+    def measured(self):
+        """The signal's own number compared with its history."""
+        s = self.signal
+        if not s.entity and not s.metric:
+            return None
+        entity, metric = (s.entity or "").lower(), (s.metric or "").lower()
+        best = [x for x in self.store.series if entity and x.entity.lower() == entity and (not metric or x.metric.lower() == metric)]
+        best = best or [x for x in self.store.series if metric and x.metric.lower() == metric and (not entity or entity in x.name.lower())]
+        done = [m for m in map(self.finder.measure, best) if m]
+        return min(done, key=lambda m: m["current"].locator[:4] in ("sql:", "stat"), default=None)
+
+    def _document_frequency(self):
+        docs = {}
+        for r in self.store.of("log"):
+            docs.setdefault((r.component, re.sub(r"\d+", "#", r.text[:80])), r.text)
+        texts = list(docs.values())[:4000] + [r.text for r in self.store.of("change", "config")]
+        self.frequency = Counter(t for text in texts for t in tokens(text))
+        self.documents = max(len(texts), 2)
+
+    def weight(self, token):
+        rarity = math.log(self.documents / min(self.frequency.get(token, 1), self.documents)) / math.log(self.documents)
+        shape = 1.0 if re.search(r"[_=\-.@/:#\d]", token) else 0.55
+        return max(rarity, 0) * shape
+
+    def symptom_text(self):
+        """What the failure says about itself where it enters the system."""
+        parts = [f"{a.text} {a.summary}" for a in self.anomalies if a.kind != "alert" and a.kind != "missing" and self.at_origin(a)]
+        if not parts:
+            parts = [self.signal.text]
+        if self.signal.threshold is not None:
+            parts.append(f"limit={self.signal.threshold:g} {self.signal.threshold:g}")
+        return " ".join(parts)
+
+
+# ---------------------------------------------------------------- candidates
+
+
+def config_owner(case, record, line):
+    """Which component a changed configuration line belongs to."""
+    match = re.match(r"[+-]\s*[\"']?([\w.-]+)[\"']?\s*[:=]\s*(.*)$", line)
+    if not match:
+        return set()
+    key, value, out = match[1].split(".")[-1], match[2].strip(" ,\"'"), set()
+    for r in case.store.of("config"):
+        if short(case.store, r.source) not in record.fields.get("files", []):
+            continue
+        parent, leaf = section_of(r.fields["key"])
+        if leaf == key and (line[0] == "-" or str(r.fields["value"]).strip("\"'") in (value, value.split("#")[0].strip(" \"'"))):
+            out.add(case.graph.sections.get((r.source, parent)))
+            siblings = [s for s in case.store.of("config") if s.source == r.source and section_of(s.fields["key"])[0] == parent]
+            out |= {str(s.fields["value"]) for s in siblings if str(s.fields["value"]) in case.known}
+    return out - {None}
+
+
+def nodes_of_change(case, r):
+    nodes = set()
+    lines = changed_lines(r.text)
+    key_of = lambda l: re.split(r"[:=]", l[1:], maxsplit=1)[0].strip(" \"'")
+    added = {key_of(l) for l in lines if l[0] == "+"}
+    for name in r.fields.get("files", []):
+        if name in case.known:
+            nodes.add(name)
+        parts = set(re.split(r"[/.]", name))
+        nodes |= {c for c in case.components if c in parts}
+    config_files = {short(case.store, c.source) for c in case.store.of("config")}
+    if set(r.fields.get("files", [])) & config_files:
+        for line in lines:
+            if line[0] == "+" or key_of(line) not in added:
+                nodes |= config_owner(case, r, line)
+    if not r.fields.get("files"):
+        nodes |= case.nodes_in(r.text)
+        named = find_component({k: v for k, v in r.fields.items() if k not in ("ref", "message", "files")})
+        if named:
+            nodes.add(case.node_of(named))
+        # A named resource such as a secret belongs to the component whose configuration refers to it.
+        words = {t for t in tokens(r.text) if case.weight(t) > 0.4}
+        for c in case.store.of("config"):
+            if str(c.fields["value"]).lower() in words:
+                nodes.add(case.graph.sections.get((c.source, section_of(c.fields["key"])[0])))
+    return {n for n in nodes if n}
+
+
+LOG_CHANGE = re.compile(r"\b(?:deployed|rolled out|rolled back|released|upgraded|downgraded|reconfigured|rotated|revoked|migrated|"
+                        r"resized|scaled (?:up|down|to)|altered|config(?:uration)? (?:updated|changed|reloaded)|"
+                        r"changed from|switched (?:to|from)|new version|applied (?:migration|terraform|manifest))\b", re.I)
+
+
+def gather_candidates(case):
+    out = []
+    for r in case.store.of("change"):
+        title = (r.fields.get("message") or r.text).strip().split("\n")[0][:140]
+        out.append(Candidate("change", r.fields.get("ref", r.locator), title, r.time, r.text, nodes_of_change(case, r),
+                             [(r.source, r.locator, None)], record=r, files=r.fields.get("files", [])))
+    seen = Counter(re.sub(r"\d+", "#", r.text[25:110]) for r in case.store.of("log"))
+    for r in case.store.of("log"):
+        if LOG_CHANGE.search(r.text) and not case.finder.abnormal(r) and seen[re.sub(r"\d+", "#", r.text[25:110])] <= 2:
+            out.append(Candidate("change", f"{r.source}:{r.locator}", r.text.split("\n")[0][:140], r.time, r.text,
+                                 case.nodes_in(r.text) | ({r.component} if r.component else set()),
+                                 [(r.source, r.locator, None)], record=r))
+    for a in case.anomalies:
+        if a.kind == "shape" and case.relevant(a):
+            # The change took effect with the first differing file, whose day began at healthy_until.
+            out.append(Candidate("source_change", a.cites[0][0], a.summary, a.healthy_until, a.text + " " + a.summary,
+                                 {case.node_of(a.entity)}, a.cites, anomaly=a))
+    picked = set()
+    rank = {"error": 0, "warning": 1, "metric": 2}
+    firsts = [a for a in case.anomalies if a.kind in rank and case.at_origin(a)]
+    for a in sorted(firsts, key=lambda a: (rank[a.kind], a.time)):
+        node = case.place(a)
+        if node not in picked and len(picked) < 3:
+            picked.add(node)
+            same = [b for b in firsts if case.place(b) == node and b.kind != "metric"] or [a]
+            out.append(Candidate("condition", f"{a.entity or a.cites[0][0]} at {a.time:%Y-%m-%dT%H:%M:%SZ}", same[0].summary,
+                                 same[0].time, " ".join(b.text for b in same), {node} if node else set(), same[0].cites, anomaly=same[0]))
+    return out
+
+
+# ---------------------------------------------------------------- tests
+
+
+def what_changed(record):
+    """What an edit did, read from the edit itself; the author's own description comes second."""
+    lines = changed_lines(record.text)
+    said = (record.fields.get("message") or record.text).strip().split("\n")[0][:140]
+    minus = [l[1:].strip() for l in lines if l[0] == "-" and l[1:].strip()]
+    plus = [l[1:].strip() for l in lines if l[0] == "+" and l[1:].strip()]
+    if not minus and not plus:
+        return said
+    files = record.fields.get("files") or ["a file"]
+    cut = lambda t: t if len(t) <= 110 else t[:107] + "..."
+    if len(minus) == 1 and len(plus) == 1:
+        did = f"`{cut(minus[0])}` became `{cut(plus[0])}`"
+    elif minus and not plus:
+        did = f"`{cut(minus[0])}` was removed" + (f" with {len(minus) - 1} more line(s)" if len(minus) > 1 else "")
+    elif plus and not minus:
+        did = f"`{cut(plus[0])}` was added" + (f" with {len(plus) - 1} more line(s)" if len(plus) > 1 else "")
+    else:
+        did = f"{len(minus)} line(s) were replaced by {len(plus)}, including `{cut(plus[0])}`"
+    ref = str(record.fields.get("ref", ""))
+    return f"In {files[0]}, {did} ({ref[:12]}, described as '{said}')"
+
+
+def topics(text):
+    return {d for d, patterns in DOMAINS.items() if sum(bool(p.search(text)) for p in patterns) >= 2}
+
+
+def judge(case, candidates):
+    """Run every test on every candidate, then turn the scores into probabilities."""
+    symptom = case.symptom_text()
+    symptom_tokens, symptom_topics = tokens(symptom), topics(symptom)
+    for c in candidates:
+        if c.kind != "condition":
+            # A data change is itself a symptom, so compare it with everything else that went wrong.
+            seen = symptom_tokens if c.kind == "change" else tokens(" ".join(
+                [case.signal.text] + [a.text + " " + a.summary for a in case.anomalies if a is not c.anomaly and a.kind != "alert"]))
+            c.tests += [timing(case, c), location(case, c), mechanism(case, c, seen)]
+            if c.kind == "change":
+                c.tests += [named_in_trace(case, c, symptom), effect(case, c)]
+            common = topics(c.text) & symptom_topics
+            c.tests.append(Test("same topic", "supports" if common else "unknown", W["same_topic"] if common else 0,
+                                f"The change and the failure are both about {', '.join(sorted(KNOW['domains'][d]['label'].lower() for d in common))}."
+                                if common else "The change and the failure do not share a clear topic."))
+    explained = [c for c in candidates if c.kind == "change" and c.score >= 3]
+    for c in candidates:
+        if c.kind == "condition":
+            outside = OUTSIDE.search(c.text)
+            c.tests.append(Test("outside condition", "supports" if outside else "unknown", W["outside_condition"] if outside else 0,
+                                f"The message '{outside[0]}' describes a condition outside this pipeline's own code." if outside
+                                else "The message does not point to an outside condition.", c.cites[:1]))
+        if c.kind in ("condition", "source_change"):
+            by = [e for e in explained if e.nodes and any(case.related(n, c.nodes) is not None for n in e.nodes)] or (
+                explained if c.kind == "condition" else [])
+            if by:
+                c.tests.append(Test("already explained", "refutes", W["change_explains"],
+                                    f"An earlier change explains this: {by[0].title}", by[0].cites[:1]))
+            elif c.kind == "condition" and not any(o.kind == "source_change" and o.score >= 3 for o in candidates):
+                c.tests.append(Test("no earlier change", "supports", W["no_change_explains"],
+                                    "No recorded change accounts for this failure."))
+    settle(candidates)
+    return sorted(candidates, key=lambda c: (-c.score, c.ref))
+
+
+def settle(candidates):
+    total = math.exp(W["unknown_cause"]) + sum(math.exp(c.score) for c in candidates)
+    for c in candidates:
+        c.probability = math.exp(c.score) / total
+
+
+def timing(case, c):
+    onset, healthy = case.onset, case.healthy_until
+    if c.time is None or onset is None:
+        return Test("timing", "unknown", 0, "The time of this change is not recorded." if c.time is None else "The start is unknown.")
+    if c.time > onset:
+        return Test("timing", "refutes", W["after_onset"], f"It happened after the failure began at {onset:%Y-%m-%d %H:%M:%S}Z.")
+    if healthy is None:
+        near = onset - c.time <= timedelta(days=2)
+        return Test("timing", "supports" if near else "unknown", W["recent_no_baseline"] if near else 0,
+                    f"It came {span(onset - c.time)} before the failure. There is no earlier healthy run to compare with.")
+    if c.time >= healthy:
+        return Test("timing", "supports", W["in_window"], f"It falls between the last healthy run ({healthy:%Y-%m-%d %H:%M}Z) and "
+                                                          f"the first failure ({onset:%Y-%m-%d %H:%M}Z).")
+    return Test("timing", "refutes", W["healthy_since"], f"The system still worked at {healthy:%Y-%m-%d %H:%M}Z, "
+                                                         f"{span(healthy - c.time)} after this change.")
+
+
+def span(delta):
+    hours = delta.total_seconds() / 3600
+    return f"{hours / 24:.0f} days" if hours >= 48 else f"{hours:.0f} hours" if hours >= 2 else f"{hours * 60:.0f} minutes"
+
+
+def location(case, c):
+    if not c.nodes or not case.origins:
+        return Test("location", "unknown", 0, "The evidence does not say which component this change belongs to.")
+    names = ", ".join(sorted(c.nodes)[:3])
+    near = [d for d in (case.related(n, case.origins) for n in c.nodes) if d is not None]
+    if near:
+        return Test("location", "supports", W["touches_origin"], f"It touches {names}, which feeds or is the place the trouble "
+                                                                 f"starts ({', '.join(sorted(case.origins)[:3])}).")
+    if any(case.related(n, case.signal_nodes) is not None for n in c.nodes):
+        return Test("location", "unknown", W["touches_path_only"], f"It touches {names}, which is on the path to the alert but "
+                                                                   "after the place the trouble starts.")
+    if case.graph.nodes & (c.nodes | case.origins):
+        return Test("location", "refutes", W["touches_unrelated"], f"It touches {names}, which nothing in the failing path depends on.")
+    return Test("location", "refutes", W["unrelated_no_graph"], f"It touches {names}, not {', '.join(sorted(case.origins)[:3])}.")
+
+
+def mechanism(case, c, symptom_tokens):
+    if c.kind == "change" and changed_lines(c.text):
+        moved, every = moved_tokens(c.text)
+    else:
+        fields = getattr(c.record, "fields", None) or {}
+        skip = {k for k in fields if k.split(".")[-1].lower() in (*TIME_KEYS, "actor", "user", "principalemail", "ref", "files", "message")}
+        text = " ".join(f"{k}={v}" for k, v in fields.items() if k not in skip) if fields and c.kind == "change" else c.text
+        moved = every = tokens(text)
+    shared = sorted(((case.weight(t) * (1.5 if t in moved else 0.6), t) for t in every & symptom_tokens), reverse=True)
+    shared = [(w, t) for w, t in shared if w > 0.2][:5]
+    c.shared = [t for _, t in shared]
+    points = min(sum(w for w, _ in shared), W["shared_identifiers_max"])
+    if not shared:
+        return Test("shared details", "unknown", 0, "Nothing specific in this change appears in the failure's own messages or numbers.")
+    return Test("shared details", "supports", round(points, 2), "The change and the failure both mention "
+                + ", ".join(t.lstrip("#") for t in c.shared) + ".")
+
+
+def named_in_trace(case, c, symptom):
+    for name in c.files:
+        base = name.rpartition("/")[2]
+        if "." in base and re.search(r"(?<![\w])" + re.escape(base) + r"(?!\w)", symptom) and "raceback" in symptom:
+            return Test("stack trace", "supports", W["trace_names_file"], f"The stack trace passes through {base}, which this change edited.")
+    return Test("stack trace", "unknown", 0, "No stack trace names a file from this change.")
+
+
+def effect(case, c):
+    if c.record is not None and c.record.fields.get("initial"):
+        return Test("real effect", "refutes", W["initial_import"], "This is the first import of the code, not a later change.")
+    lines = changed_lines(c.text)
+    if not lines:
+        return Test("real effect", "unknown", 0, "No line-by-line difference is available.")
+    inert = lambda l: not l[1:].strip() or l[1:].strip().startswith(("#", "//", "--", "/*", "*"))
+    docs = c.files and all(re.search(r"\.(md|rst|txt)$|(^|/)(docs?|tests?)/", f) for f in c.files)
+    if docs or all(inert(l) for l in lines):
+        return Test("real effect", "refutes", W["no_effect_edit"], "It only edits documentation, comments or tests.")
+    return Test("real effect", "supports", 0, f"It changes {len(lines)} line(s) that run or are read at run time.")
+
+
+# ---------------------------------------------------------------- real incident or false alarm
+
+
+def planned_events(case):
+    """Entries such as maintenance windows or holidays that cover the time of the signal."""
+    s, out = case.signal, []
+    if not s.time:
+        return out
+    days = {s.time.date().isoformat(), *re.findall(r"\b20\d\d-\d\d-\d\d\b", s.text)}
+    sections = {}
+    for r in case.store.of("config"):
+        sections.setdefault((r.source, section_of(r.fields["key"])[0]), []).append(r)
+    for (source, parent), records in sections.items():
+        text = "; ".join(r.text.split(".")[-1] if "." in r.text.split(" = ")[0] else r.text for r in records)
+        if not PLANNED.search(f"{source} {parent} {text}"):
+            continue
+        times = [parse_time(r.fields["value"]) for r in records]
+        dated = [r for r, t in zip(records, times) if t]
+        exact = [r for r in dated if str(r.fields["value"])[:10] in days and len(str(r.fields["value"])) <= 10]
+        clock = sorted(t for r, t in zip(records, times) if t and len(str(r.fields["value"])) > 10)
+        if exact or len(clock) >= 2 and clock[0] <= s.time <= clock[-1] + timedelta(minutes=30):
+            named = {str(r.fields["value"]) for r in records if section_of(r.fields["key"])[1].lower() in (
+                "target", "service", "system", "resource", "component", "entity", "table", "scope", "applies_to", "job")}
+            out.append((text, named, [(r.source, r.locator, None) for r in (exact or dated)[:1] + [x for x in records if x not in dated][:2]]))
+    for r in case.store.of("doc", "log", "change"):
+        for line in r.text.splitlines():
+            if PLANNED.search(line) and any(d in line for d in days) and r.kind == "doc":
+                out.append((line.strip(), case.nodes_in(line), [(r.source, r.locator, line.strip()[:60])]))
+    return out
+
+
+def recovered(case, errors):
+    """Later success lines from every component that failed, if there are any."""
+    proof = []
+    for entity in {a.entity for a in errors}:
+        last = max(a.last or a.time for a in errors if a.entity == entity)
+        good = [r for r in case.store.of("log") if r.time and r.time > last and r.component == entity
+                and not case.finder.abnormal(r) and re.search(r"succe\w+|complet\w+|recovered|finished|published|processed|loaded", r.text, re.I)]
+        if not good:
+            return []
+        proof.append((good[0].source, good[0].locator, None))
+    return proof
+
+
+def decide(case, candidates):
+    """Weigh whether the signal is a real incident. Returns decision, confidence, reasons and a kind."""
+    s, reasons = case.signal, []
+    add = lambda points, text, cites=(): reasons.append((points, text, list(cites)))
+    near = [a for a in case.anomalies if case.relevant(a)]
+    errors = [a for a in near if a.kind in ("error", "warning")]
+    numbers = [a for a in near if a.kind == "metric"]
+    shapes = [a for a in near if a.kind == "shape"]
+    m = case.measured()
+    healed = recovered(case, errors) if errors else []
+    if m and healed and m["odd"] and not m["seasonal"]:
+        healed = []
+    if errors:
+        add(2.5, f"{len(errors)} new kind(s) of failure message appeared, starting with: {errors[0].summary}", errors[0].cites)
+    if shapes:
+        add(1.5, f"The incoming data changed: {shapes[0].summary}", shapes[0].cites)
+    normal = m and (not m["odd"] or m["seasonal"])
+    if m:
+        here = [(m["current"].source, m["current"].locator, None)]
+        if normal:
+            why = (f"about the same as the same weekday before ({fmt(m['seasonal'].value)})" if m["seasonal"] and m["odd"]
+                   else f"in line with its usual {fmt(m['usual'])}")
+            before = m["seasonal"] or m["last_good"]
+            add(-3.0, f"The number behind the alert is {fmt(m['current'].value)}, {why}.", here + [(before.source, before.locator, None)])
+        else:
+            add(1.5, f"The number behind the alert is {fmt(m['current'].value)}; the usual value is {fmt(m['usual'])}.",
+                here + [(m["last_good"].source, m["last_good"].locator, None)])
+    elif numbers:
+        add(1.0, f"Related numbers moved: {numbers[0].summary}", numbers[0].cites)
+    rule = next((c for c in candidates if c.kind == "change" and rule_change(case, c)), None)
+    if rule and normal:
+        add(-1.5, f"The alert rule itself was changed shortly before: {rule.title}", rule.cites)
+    kind, plan = "incident", None
+    for text, named, cites in planned_events(case):
+        targets = {case.node_of(n) for n in named}
+        scope = case.signal_nodes | case.origins | {s.entity}
+        fits = bool(targets & scope) or any(case.related(t, scope - {None}) is not None for t in targets)
+        fits = fits or any(n.lower() in (s.text + case.symptom_text()).lower() for n in named)
+        if named and not fits:
+            continue
+        percent = re.search(r"(\d+(?:\.\d+)?)\s*%", text)
+        if m and percent and m["usual"]:
+            actual, expected = 100 * m["current"].value / m["usual"], float(percent[1])
+            if abs(actual - expected) > 12:
+                add(0, f"A planned event covers this time ({text}), but the value is {actual:.0f}% of normal, not {expected:.0f}%.", cites)
+                continue
+        elif errors and not named:
+            add(0, f"A planned event covers this time ({text}), but it does not explain the failure messages.", cites)
+            continue
+        plan = (text, cites)
+        add(-5.0 if errors else -4.0, f"This was expected. A planned event covers this time: {text}", cites)
+        break
+    if healed:
+        add(-3.5, "The failing step succeeded again on its own in the same period.", healed)
+    total = sum(p for p, _, _ in reasons)
+    decision = "real_incident" if total >= 1.5 else "false_alarm" if total <= -1 else "inconclusive"
+    if decision == "false_alarm":
+        kind = "planned" if plan else "rule" if rule and normal else "transient" if healed else "normal_value"
+    if decision == "inconclusive" and not reasons:
+        add(0, "Nothing besides the signal itself was found, so it can be neither confirmed nor ruled out.", signal_cite(case))
+    confidence = 1 / (1 + math.exp(-abs(total))) if decision != "inconclusive" else 0.5
+    return {"decision": decision, "kind": kind, "confidence": round(min(confidence, LIMITS["confidence_cap"]), 2),
+            "reasons": reasons, "plan": plan, "rule": rule, "healed": healed, "measured": m}
+
+
+def signal_cite(case):
+    r = case.signal.record
+    return [(r.source, r.locator, None)] if r is not None else []
+
+
+def rule_change(case, c):
+    """Does this change edit the rule that fired?"""
+    s = case.signal
+    if s.threshold is None or not c.record:
+        return False
+    new = [l for l in changed_lines(c.text) if l[0] == "+"]
+    old = [l for l in changed_lines(c.text) if l[0] == "-"]
+    holds = lambda ls: any(re.search(r"(?<![\d.])" + re.escape(f"{s.threshold:g}") + r"(?![\d.])", l.replace("_", "")) for l in ls)
+    return holds(new) and not holds(old) and bool(c.nodes & (case.signal_nodes | {s.rule, s.entity}))
+
+
+# ---------------------------------------------------------------- domain, severity, gaps
+
+
+def failure_domain(case, root, verdict):
+    scores = Counter()
+    text = (root.text if root else "") + " " + (" ".join(root.files) if root else "")
+    symptom = case.symptom_text()
+    for domain, patterns in DOMAINS.items():
+        scores[domain] = 1.2 * min(sum(bool(p.search(text)) for p in patterns), 4) + min(sum(bool(p.search(symptom)) for p in patterns), 4)
+    files = root.files if root else []
+    if any(f.endswith((".sql", ".sqlx")) for f in files):
+        scores["sql_transformation"] += 3
+    if any(re.search(r"\.(py|java|scala|js|ts|go|rb|kt)$", f) for f in files):
+        scores["application_code"] += 2.5
+    if any(re.search(r"\.(toml|ya?ml|ini|cfg|conf|env|tf|tfvars|json|properties)$", f) for f in files):
+        scores["configuration_change"] += 1.5
+    if root and root.kind == "source_change":
+        scores["schema_contract"] += 3
+    if verdict["kind"] == "rule":
+        scores["configuration_change"] += 6
+    if verdict["kind"] in ("planned", "normal_value") and not any(a.kind == "error" for a in case.anomalies):
+        scores["data_quality"] += 4
+    if root and root.kind == "condition" and root.anomaly.kind == "metric":
+        scores["data_quality"] += 3
+    (best, top), (second, runner) = scores.most_common(2)
+    if top < 2:
+        return "unclassified", None
+    return best, second if runner >= 0.75 * top else None
+
+
+def severity(case, verdict):
+    if verdict["decision"] == "false_alarm":
+        return "SEV4", ["No action is needed on the platform itself."], []
+    reach = {}
+    for node in case.origins:
+        reach.update(case.graph.downstream(node))
+    hit = [n for n in reach if not re.search(r"\.\w{1,5}$", n)]
+    ends = [n for n in hit if not case.graph.children.get(n)]
+    points, reasons = 0, []
+    stopped = [a for a in case.anomalies if a.kind == "error" or a.kind == "metric" and a.after == 0 and a.before]
+    silent = not stopped and any(a.kind in ("metric", "shape") for a in case.anomalies)
+    if stopped and not verdict["healed"]:
+        points += 2
+        reasons.append("Work stopped: a step failed outright.")
+    elif silent:
+        points += 2
+        reasons.append("Data is wrong without any step failing, so people may already be using it.")
+    elif case.anomalies:
+        points += 1
+        reasons.append("The service is degraded.")
+    if ends:
+        points += 1
+        reasons.append(f"It reaches the end of the chain: {', '.join(sorted(ends)[:3])}.")
+    if len(hit) >= 4:
+        points += 1
+        reasons.append(f"{len(hit)} later steps or tables depend on the failing point.")
+    if str(case.signal.severity or "").lower() in ("critical", "p1", "sev1", "page", "emergency"):
+        points += 1
+        reasons.append("The alert rule marks this as critical.")
+    level = "SEV1" if points >= 5 else "SEV2" if points >= 3 else "SEV3" if points >= 2 else "SEV4"
+    if not reasons:
+        reasons = ["Too little evidence to judge the impact."]
+    return level, reasons, sorted(hit)
+
+
+def missing_evidence(case, root, verdict):
+    store, gaps = case.store, []
+    if not store.of("change"):
+        gaps.append("No commit, deployment or audit history, so a triggering change can be neither found nor ruled out.")
+    if not store.of("log"):
+        gaps.append("No logs from any component.")
+    elif case.healthy_until is None:
+        gaps.append("No earlier healthy run to compare with, so 'abnormal' rests on the failure messages alone.")
+    if not case.graph.parents:
+        gaps.append("No configuration, SQL or lineage that shows what depends on what.")
+    if case.signal.time is None:
+        gaps.append("The signal has no timestamp.")
+    if store.of("log") and case.graph.parents:
+        up = {n for s in case.signal_nodes for n in case.graph.upstream(s)} & {n for n in case.graph.nodes if n in case.graph.parents}
+        quiet = sorted(n for n in up if not re.search(r"[/.]", n) and n not in case.components and not any(
+            x.entity.split(".")[0] == n for x in store.series))
+        if quiet:
+            gaps.append(f"No logs or measurements from {', '.join(quiet[:4])}, which the alerting component depends on.")
+    if root and root.kind == "condition":
+        gaps.append(f"Why {root.anomaly.entity or 'the failing component'} got into this state. Its own logs or status history around "
+                    f"{root.anomaly.time:%Y-%m-%d %H:%M}Z would show it.")
+    if root and root.kind == "source_change":
+        gaps.append("Confirmation from the data provider that the change was intended.")
+    if root and root.kind == "change" and not root.shared:
+        gaps.append("Direct proof that this change produces this failure. Running the previous version on the same input would settle it.")
+    if store.skipped:
+        gaps.append(f"{len(store.skipped)} file(s) could not be read: {', '.join(n for n, _ in store.skipped[:5])}.")
+    return gaps
+
+
+def confidence(root, gaps, case):
+    """The root cause's share of the total weight, reduced for thin evidence."""
+    value = root.probability
+    sources = {c[0] for t in root.tests for c in t.cites} | {c[0] for c in root.cites}
+    sources |= {c[0] for a in case.anomalies if case.at_origin(a) for c in a.cites}
+    if len(sources) < 2:
+        value *= 0.85
+    if root.kind == "condition":
+        value *= 0.85
+    if root.kind == "change" and not root.shared:
+        value *= 0.75
+    value *= 0.97 ** len(gaps)
+    value = round(min(value, LIMITS["confidence_cap"]), 2)
+    return value, "high" if value >= LIMITS["high"] else "medium" if value >= LIMITS["medium"] else "low"
+
+
+def find_instructions(store):
+    """Text in the evidence that tries to give orders. It is reported and never followed."""
+    out = []
+    for r in store.records:
+        for pattern in INSTRUCTIONS:
+            match = pattern.search(r.text)
+            if match:
+                out.append((r, match[0][:80]))
+                break
+    return out
+
+
+def prior_incidents(case, root):
+    """Past incidents with similar symptoms, and whether today's evidence supports the same cause."""
+    now = tokens(case.signal.text + " " + case.symptom_text())
+    cause_now = tokens((root.text + " " + root.title) if root else "") | now
+    out = []
+    for r in case.store.of("ticket"):
+        words = tokens(r.text)
+        alike = sum(case.weight(t) for t in words & now)
+        if alike < 0.8:
+            continue
+        match = re.search(r"root[ _]cause\W*[:=]?\s*(.+)", r.text, re.I)
+        stated = (pick(r.fields, ("root_cause", "rca", "cause")) or (match[1] if match else "")).split(" resolution=")[0].strip()
+        codes = set(re.findall(r"\b[45]\d\d\b", r.text)), set(re.findall(r"\b[45]\d\d\b", case.symptom_text()))
+        clue = {t for t in tokens(stated) if t not in tokens(case.signal.text)}
+        hits = sum(1 for t in clue if t in cause_now)
+        clash = codes[0] and codes[1] and not codes[0] & codes[1]
+        same = "supported" if clue and hits / len(clue) >= 0.5 and not clash else "not supported"
+        out.append({"record": r, "similarity": round(alike, 2), "cause": stated[:200], "same_cause": same})
+    return sorted(out, key=lambda p: -p["similarity"])[:3]

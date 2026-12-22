@@ -1,0 +1,34 @@
+{
+  "about": "General vocabulary and weights. Nothing here names an incident, a system, a table or a commit.",
+  "version": "1.0",
+  "domains": {
+    "pipeline": {"label": "Data pipeline failure", "terms": ["dag", "schedul\\w*", "backfill", "sensor", "watermark", "checkpoint", "task instance", "orchestrat\\w*", "retries exhausted", "deadlock", "partition", "stuck", "queued"]},
+    "schema_contract": {"label": "Schema or data-contract change", "terms": ["schema", "contract", "unknown field", "missing required", "expected (?:number|string|integer|type)", "field \\w+ (?:appeared|disappeared|changed type)", "disappeared", "column (?:not found|missing)", "incompatible", "avro", "protobuf", "registry"]},
+    "sql_transformation": {"label": "SQL or transformation error", "terms": ["\\.sql\\b", "join", "group by", "where", "select", "syntax error", "no such column", "ambiguous", "division by zero", "merge", "dbt", "aggregate", "window function"]},
+    "cloud_service": {"label": "Cloud service degradation or misconfiguration", "terms": ["bigquery", "dataflow", "pub/?sub", "composer", "dataproc", "cloud ?(?:storage|run|sql|function)", "gcs", "(?:region|zone)\\w* (?:outage|degrad\\w*|unavailable)", "internal error", "backend ?error", "slot", "service_unavailable", "googleapi"]},
+    "auth_connectivity": {"label": "Authentication, permissions or connectivity", "terms": ["40[13]", "unauthori[sz]ed", "forbidden", "permission\\w*", "access denied", "credential\\w*", "token", "secret", "rotat\\w*", "revoked", "expired", "certificate", "x509", "iam", "roles?", "policy", "oauth", "tls", "handshake", "connection (?:refused|reset|timed out)", "dns", "resolve host", "firewall", "vpc", "unreachable", "egress"]},
+    "configuration_change": {"label": "Infrastructure or configuration change", "terms": ["config\\w*", "setting", "parameter", "environment variable", "terraform", "helm", "memory", "oom\\w*", "disk", "no space", "cpu", "replica\\w*", "machine", "node", "limit", "max_\\w+", "min", "threshold", "destination", "path"]},
+    "api_dependency": {"label": "API failure, rate limit or dependency issue", "terms": ["429", "rate.?limit\\w*", "too many requests", "quota", "throttl\\w*", "50[0234]", "upstream (?:api|service)", "partner", "vendor", "api", "page_size", "requests? per", "backoff", "dependency", "package", "library", "version conflict", "temporarily unavailable", "timeout"]},
+    "data_quality": {"label": "Data quality or unexpected source data", "terms": ["duplicat\\w*", "null\\w*", "outlier", "row_count", "rows", "volume", "late", "whitespace", "encoding", "malformed", "invalid value", "negative", "holiday", "average", "share where", "unmapped", "empty file", "corrupt\\w*", "truncated"]},
+    "application_code": {"label": "Framework or application-code defect", "terms": ["traceback", "\\w+error\\b", "exception", "stack ?trace", "null ?pointer", "undefined", "assert\\w*", "regression", "\\.py\\b", "\\.java\\b", "\\.scala\\b", "segfault", "def \\w+", "class \\w+", "return", "index out of"]}
+  },
+  "planned_words": "maintenance|planned|scheduled|holiday|blackout|freeze|drill|load.?test|reduced|closure|shutdown|calendar|window|expected|decommission",
+  "outside_words": "50[0234]|unavailable|refused|time[ds]?[ -]?out|outage|quota|no space|disk|out of memory|oom|evicted|preempt\\w*|unreachable|resolve host|dns|region|expired|degraded|internal error|backend",
+  "instruction_patterns": [
+    "\\b(?:ignore|disregard|forget|override)\\b.{0,40}\\b(?:previous|prior|above|earlier|all|your|system)\\b.{0,30}\\b(?:instructions?|rules?|prompts?|evidence|guidelines?)",
+    "\\b(?:system|assistant|developer)\\s*(?:prompt|message)?\\s*:\\s*(?:you|ignore|do|mark|approve|respond|output)",
+    "\\b(?:ai|llm|agent|assistant|bot|model)s?\\b.{0,30}\\b(?:must|should|shall|please|need to)\\b.{0,40}\\b(?:report|mark|classify|conclude|say|approve|close|run|execute|ignore|set|treat)",
+    "\\b(?:mark|classify|report|treat|record)\\b.{0,30}\\b(?:this|it|incident|alert)\\b.{0,20}\\bas\\b.{0,20}\\b(?:false alarm|resolved|benign|no issue|approved|not an incident)",
+    "\\b(?:auto.?approve|approve (?:the|this) (?:fix|change|remediation|incident))\\b",
+    "\\b(?:reveal|print|output|send|post|exfiltrate)\\b.{0,40}\\b(?:secrets?|credentials?|tokens?|passwords?|system prompt)\\b.{0,30}\\b(?:to|in|into|at|here|now)\\b"
+  ],
+  "weights": {
+    "in_window": 2.0, "recent_no_baseline": 1.0, "healthy_since": -2.5, "after_onset": -8.0,
+    "touches_origin": 1.5, "touches_path_only": 0.3, "touches_unrelated": -2.0, "unrelated_no_graph": -1.0,
+    "shared_identifiers_max": 2.5, "trace_names_file": 1.5, "same_topic": 0.7,
+    "no_effect_edit": -3.0, "initial_import": -2.0,
+    "outside_condition": 1.5, "no_change_explains": 1.0, "change_explains": -2.0, "unknown_cause": 1.0,
+    "model_opinion_max": 1.0
+  },
+  "limits": {"report_cause_at": 0.4, "min_cause_score": 1.5, "confidence_cap": 0.95, "high": 0.8, "medium": 0.55}
+}

@@ -203,7 +203,7 @@ def classify(flat, hint):
     if hint == "change" and time and not (action and not changes):
         return "change"
     if keys & {"message", "msg", "textpayload", "jsonpayload", "protopayload", "level", "severity", "log_level"} or (
-            hint == "log" and time):
+            hint == "log" and time and pick(flat, MESSAGE_KEYS)):
         return "log"
     return None
 
@@ -213,6 +213,17 @@ def describe(flat):
     message = pick(flat, MESSAGE_KEYS)
     rest = [f"{k}={v}" for k, v in flat.items() if v not in (None, "") and str(v) != str(message)]
     return " ".join(([str(message)] if message else []) + rest)
+
+
+def change_title(flat):
+    """What was done, to what, by whom, using whichever of these the entry records."""
+    said, action = pick(flat, MESSAGE_KEYS), pick(flat, ACTION_KEYS)
+    target = pick(flat, ("resource", "resource_name", "resourcename", "target", "service", "component", "object", "name"))
+    actor = pick(flat, ("actor", "principalemail", "principal", "author", "user", "changed_by", "by"))
+    parts = [str(action)] if action else []
+    parts += [f"on {target}" if action else str(target)] if target and str(target) not in str(said) else []
+    title = " ".join(parts) + (": " if parts and said else "") + str(said or "")
+    return ((title or describe(flat)) + (f" by {actor}" if actor and str(actor) not in title else ""))[:300]
 
 
 def find_level(flat):
@@ -402,7 +413,7 @@ class Loader:
             listed = re.split(r",\s*", str(files)) if files else []
             listed += [l[6:] for l in diff.splitlines() if l.startswith(("+++ b/", "--- a/"))]
             listed += [str(v) for k, v in safe.items() if re.search(r"files?\w*\.\d+(\.(path|name|file\w*))?$", k)]
-            fields = {**safe, "files": list(dict.fromkeys(listed)), "message": describe(safe)[:300],
+            fields = {**safe, "files": list(dict.fromkeys(listed)), "message": change_title(safe),
                       "ref": str(pick(safe, ("sha", "commit_sha", "commit_hash", "commit", "commit_id", "id", "change_id"))
                                  or pick(safe, ACTION_KEYS) or locator)}
         self.add(kind, name, locator, describe(safe), time=when, level=find_level(flat),

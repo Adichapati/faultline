@@ -58,6 +58,14 @@ class LoadTest(FolderCase):
         self.assertEqual(leaves["jobs.load.retries"], ("3", "L5"))
         self.assertEqual(leaves["jobs.load.depends_on[0]"], ("pull", "L4"))
 
+    def test_dated_entries_without_a_message_are_not_log_events(self):
+        self.put("calendar.toml", '[[events]]\ndate = "2026-11-17"\nname = "Holiday"\n\n[[events]]\ndate = "2026-12-25"\nname = "Xmas"\n')
+        self.assertEqual({r.kind for r in load(self.root).records}, {"config"})
+
+    def test_an_audit_entry_reads_as_action_and_resource(self):
+        self.put("audit.jsonl", '{"time": "2026-11-16T01:00:00Z", "actor": "ops-bot", "action": "RotateSecret", "resource": "tok"}\n' * 2)
+        self.assertEqual(load(self.root).of("change")[0].fields["message"], "RotateSecret on tok by ops-bot")
+
     def test_metric_rows(self):
         self.put("m.csv", "time,entity,metric,value\n2026-11-16T02:00:00Z,orders,row_count,42\n")
         r = self.one("metric")
