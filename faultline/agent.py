@@ -155,7 +155,7 @@ def investigate(folder, model=None):
     step["result"] = f"{len(orders)} found and ignored" if orders else "none found"
 
     root_cause, lead = describe_root(case, root, ranked, verdict, gaps, book)
-    domain, second = failure_domain(case, root or (ranked[0] if ranked and ranked[0].score > 1 else None), verdict)
+    domain, second = failure_domain(case, root or (ranked[0] if ranked and ranked[0].proven_score > 1 else None), verdict)
     level, why, hit = severity(case, verdict)
     timeline = build_timeline(case, inside, verdict, book, signal_ids)
 
@@ -239,7 +239,7 @@ def describe_root(case, root, ranked, verdict, gaps, book):
                 "time": iso(case.signal.time), "confidence": verdict["confidence"],
                 "level": "high" if verdict["confidence"] >= LIMITS["high"] else "medium", "evidence": book.cite(cites)}, None
     if root is None:
-        best = ranked[0] if ranked and ranked[0].score > 0 else None
+        best = ranked[0] if ranked and ranked[0].proven_score > 0 else None
         return None, {"title": best.title, "ref": best.ref, "probability": round(best.probability, 2),
                       "evidence": book.cite(best.cites)} if best else None
     value, level = confidence(root, gaps, case, verdict)

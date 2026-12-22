@@ -381,15 +381,20 @@ def unusual_activity(case):
             yield r
 
 
+def line_shape(r):
+    """A log line without its time and numbers, to see how often the same thing is logged."""
+    return re.sub(r"\d+", "#", r.text[25:110])
+
+
 def gather_candidates(case):
     out = []
     for r in case.store.of("change"):
         title = (r.fields.get("message") or r.text).strip().split("\n")[0][:140]
         out.append(Candidate("change", r.fields.get("ref", r.locator), title, r.time, r.text, nodes_of_change(case, r),
                              [(r.source, r.locator, None)], record=r, files=r.fields.get("files", [])))
-    seen = Counter(re.sub(r"\d+", "#", r.text[25:110]) for r in case.store.of("log"))
+    seen = Counter(line_shape(r) for r in case.store.of("log"))
     for r in case.store.of("log"):
-        if LOG_CHANGE.search(r.text) and not case.finder.abnormal(r) and seen[re.sub(r"\d+", "#", r.text[25:110])] <= 2:
+        if LOG_CHANGE.search(r.text) and not case.finder.abnormal(r) and seen[line_shape(r)] <= 2:
             out.append(Candidate("change", f"{r.source}:{r.locator}", r.text.split("\n")[0][:140], r.time, r.text,
                                  case.nodes_in(r.text) | ({r.component} if r.component else set()),
                                  [(r.source, r.locator, None)], record=r))

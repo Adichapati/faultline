@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlparse
 
-from .reasoning import W, Candidate, Test, judge, nodes_of_change, tokens
+from .reasoning import W, Candidate, Test, judge, line_shape, nodes_of_change, tokens
 
 PROMPT = (Path(__file__).parent / "prompts/review.txt").read_text("utf-8")
 SCHEMA = {
@@ -149,8 +149,11 @@ class Model:
             if record is None:
                 notes.append("suggested cause rejected: that evidence does not describe an event")
                 continue
-            if record.kind == "log" and case.finder.abnormal(record):
+            if record.kind == "log" and (record.level in ("WARN", "ERROR") or case.finder.abnormal(record)):
                 notes.append("suggested cause rejected: that is a message about the failure itself")
+                continue
+            if record.kind == "log" and sum(line_shape(r) == line_shape(record) for r in case.store.of("log")) > 2:
+                notes.append("suggested cause rejected: that line is ordinary, because it happens regularly")
                 continue
             c = Candidate("change", record.fields.get("ref", f"{record.source}:{record.locator}"), record.text.split("\n")[0][:140], record.time,
                           record.text, nodes_of_change(case, record), [(*place, None)], record=record, files=record.fields.get("files", []))

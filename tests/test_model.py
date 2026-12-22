@@ -113,6 +113,52 @@ class ModelTest(FolderCase):
         model, _ = self.serve({"opinions": [{"hypothesis": h, "explains": "yes", "because": "x", "evidence": "E1", "quote": "stock_levels"} for h in ("H1", "H2")]})
         self.assertIsNone(investigate(self.root, model)[0]["root_cause"])
 
+    def bakery(self, *extra):
+        """A nightly job that breaks on the sixth night, with whatever log lines the test adds."""
+        lines = [f"2026-12-0{d}T02:00:0{i}Z INFO oven_totals {t}" for d in range(1, 6) for i, t in enumerate(("opened tray list", "summed trays rows=310"))]
+        self.put("bundle.json", {})
+        self.put("jobs.log", "\n".join(sorted([*lines, "2026-12-06T02:00:00Z INFO oven_totals opened tray list", *extra,
+                                                "2026-12-06T02:00:09Z ERROR oven_totals failed: tray list is locked by another session"])))
+        self.put("alert.json", {"alert": "oven_totals failed", "job": "oven_totals", "fired_at": "2026-12-06T02:05:00Z"})
+
+    def suggest(self, words):
+        """Run with a model whose only idea is that the log line holding these words is the cause."""
+        def reply(body):
+            found = re.search(r'id="(E\d+)"[^>]*>[^<]*' + re.escape(words), body["messages"][1]["content"])
+            return {"searches": [words], "new_causes": [{"statement": "x", "evidence": found[1], "quote": words}] if found else []}
+        report, trace = investigate(self.root, self.serve(reply)[0])
+        return report, " ".join(s["result"] for s in trace if s["tool"] == "ask_model")
+
+    def test_an_everyday_log_line_is_not_accepted_as_a_cause(self):
+        self.bakery()
+        plain = investigate(self.root)[0]
+        report, said = self.suggest("opened tray list")
+        self.assertIn("happens regularly", said)
+        self.assertEqual(report["root_cause"], plain["root_cause"])
+
+    def test_a_warning_is_a_sign_of_trouble_and_not_its_cause(self):
+        self.bakery("2026-12-06T02:00:05Z WARN oven_totals tray list busy, waiting for the other session")
+        plain = investigate(self.root)[0]
+        report, said = self.suggest("tray list busy, waiting")
+        self.assertIn("about the failure itself", said)
+        self.assertEqual(report["root_cause"], plain["root_cause"])
+
+    def test_a_line_that_was_never_logged_before_can_be_suggested(self):
+        self.bakery("2026-12-06T01:58:00Z INFO stock_count opened tray list for the yearly count, session kept")
+        _, said = self.suggest("for the yearly count, session kept")
+        self.assertRegex(said, "suggested cause added|not backed by a new piece")
+
+    def test_agreement_with_a_weak_lead_does_not_settle_the_failure_domain(self):
+        self.put("bundle.json", {})
+        rows = [f"2026-12-0{d}T02:00:00Z,loaf_totals,row_count,{310 + d}" for d in range(1, 6)] + ["2026-12-06T02:00:00Z,loaf_totals,row_count,0"]
+        self.put("metrics.csv", "\n".join(["time,entity,metric,value", *rows]))
+        self.put("alert.json", {"alert": "loaf_totals is empty", "table": "loaf_totals", "fired_at": "2026-12-06T02:05:00Z"})
+        plain = investigate(self.root)[0]
+        self.assertIsNone(plain["root_cause"])
+        quote = {"because": "x", "evidence": "E1", "quote": "loaf_totals"}
+        model, _ = self.serve({"opinions": [{"hypothesis": "H1", "explains": "yes", **quote}]})
+        self.assertEqual(investigate(self.root, model)[0]["failure_domain"], plain["failure_domain"])
+
     def test_the_same_opinion_repeated_counts_once(self):
         one = {"hypothesis": "H1", "explains": "no", "because": "x", "evidence": "E1", "quote": "orders_daily"}
         model, _ = self.serve({"opinions": [one] * 9, "searches": ["bigquery"]})
