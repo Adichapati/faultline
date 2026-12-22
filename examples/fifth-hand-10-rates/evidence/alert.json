@@ -1,0 +1,9 @@
+{
+  "alert": "fuel_rates is stale",
+  "table": "fuel_rates",
+  "metric": "age_hours",
+  "observed": 8.5,
+  "threshold": 6,
+  "fired_at": "2026-12-11T09:00:00Z",
+  "severity": "high"
+}

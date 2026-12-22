@@ -1,7 +1,7 @@
 """One command: python run.py
 
 Builds the lab incidents by running and breaking a real pipeline, investigates each one, and scores the result.
-Needs Python 3.11 or newer and git. Installs nothing.
+Needs Python 3.12 or newer and git. Installs nothing.
 """
 import argparse
 import os
@@ -9,8 +9,8 @@ import shutil
 import subprocess
 import sys
 
-if sys.version_info < (3, 11):
-    sys.exit(f"Python 3.11 or newer is needed. This is {sys.version.split()[0]}.")
+if sys.version_info < (3, 12):
+    sys.exit(f"Python 3.12 or newer is needed. This is {sys.version.split()[0]}.")
 if not shutil.which("git"):
     sys.exit("git is needed and was not found.")
 
@@ -26,7 +26,7 @@ def main():
     args = parser.parse_args()
     names = list(load(args.set))
     if not args.skip_build:
-        print("Running and breaking the pipeline to make incidents (about 15 seconds)...", flush=True)
+        print("Running and breaking the pipeline to make incidents (about half a minute)...", flush=True)
         build(args.set)
     print("\nInvestigating...", flush=True)
     # Each incident is independent, so share them between a few processes. One at a time with a model, to not overload it.

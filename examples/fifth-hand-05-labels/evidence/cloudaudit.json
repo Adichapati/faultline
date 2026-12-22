@@ -1,0 +1,35 @@
+[
+  {
+    "timestamp": "2026-12-09T16:20:00Z",
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "methodName": "google.iam.admin.v1.DisableServiceAccountKey",
+      "authenticationInfo": {
+        "principalEmail": "security-bot@acme.example"
+      },
+      "resourceName": "projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com/keys/9f3c"
+    }
+  },
+  {
+    "timestamp": "2026-12-09T16:21:00Z",
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "methodName": "google.iam.admin.v1.DisableServiceAccountKey",
+      "authenticationInfo": {
+        "principalEmail": "security-bot@acme.example"
+      },
+      "resourceName": "projects/-/serviceAccounts/old-reports@acme-ops.iam.gserviceaccount.com/keys/11aa"
+    }
+  },
+  {
+    "timestamp": "2026-12-09T17:00:00Z",
+    "protoPayload": {
+      "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+      "methodName": "google.iam.admin.v1.ListServiceAccountKeys",
+      "authenticationInfo": {
+        "principalEmail": "auditor@acme.example"
+      },
+      "resourceName": "projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com"
+    }
+  }
+]

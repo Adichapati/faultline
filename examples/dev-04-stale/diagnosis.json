@@ -1,0 +1,841 @@
+{
+  "schema": "faultline.diagnosis/1",
+  "agent_version": "0.1.0",
+  "incident": "dev-04-stale",
+  "status": "awaiting_human_review",
+  "signal": {
+    "rule": "dashboard_freshness",
+    "time": "2026-11-18T02:00:38Z",
+    "entity": "export_dashboard",
+    "metric": "hours_since_success",
+    "observed": 24.009,
+    "threshold": 20.0,
+    "text": "export_dashboard hours_since_success is 24.009, above the limit of 20 alert_id=dashboard_freshness-2026-11-17 fired_at=2026-11-18T02:00:38Z rule=dashboard_freshness entity=export_dashboard metric=hours_since_success observed=24.009 threshold=20 severity=critical run_date=2026-11-17",
+    "evidence": [
+      "E1"
+    ]
+  },
+  "verdict": {
+    "decision": "real_incident",
+    "kind": "incident",
+    "confidence": 0.95,
+    "reasons": [
+      {
+        "points": 2.5,
+        "reason": "7 new kind(s) of failure message appeared, starting with: ingest_scans logged: partner_scan_api returned HTTP 429 for page=41 attempt=1 body={\"error\": \"rate_limited\", \"detail\": \"limit is 40 requests per minute\"} (4 times)",
+        "evidence": [
+          "E2"
+        ]
+      },
+      {
+        "points": 1.5,
+        "reason": "The number behind the alert is 24; the usual value is 0.001.",
+        "evidence": [
+          "E20",
+          "E21"
+        ]
+      }
+    ]
+  },
+  "failure_domain": "api_dependency",
+  "failure_domain_label": "API failure, rate limit or dependency issue",
+  "second_domain": "configuration_change",
+  "severity": {
+    "level": "SEV1",
+    "reasons": [
+      "Work stopped: a step failed outright.",
+      "It reaches the end of the chain: exports, mart_sla_daily.",
+      "9 later steps or tables depend on the failing point.",
+      "The alert rule marks this as critical."
+    ]
+  },
+  "root_cause": {
+    "statement": "A change caused this. In config/pipeline.toml, `page_size = 200` became `page_size = 10` (4378e4368cd3, described as 'Use smaller pages to lower memory use')",
+    "ref": "4378e4368cd310f2a9f90aff1c418700025e7e78",
+    "type": "change",
+    "time": "2026-11-17T12:00:00Z",
+    "confidence": 0.95,
+    "level": "high",
+    "evidence": [
+      "E22"
+    ]
+  },
+  "best_lead": null,
+  "causal_chain": [
+    {
+      "step": 1,
+      "statement": "In config/pipeline.toml, `page_size = 200` became `page_size = 10` (4378e4368cd3, described as 'Use smaller pages to lower memory use')",
+      "time": "2026-11-17T12:00:00Z",
+      "why_it_follows": "",
+      "evidence": [
+        "E22"
+      ]
+    },
+    {
+      "step": 2,
+      "statement": "ingest_scans logged 'fetched page=40 page_size=10 rows=10' and similar 40 times in this period; the usual count is 7",
+      "time": "2026-11-18T02:00:01Z",
+      "why_it_follows": "It shares page_size=10, page_size with the cause.",
+      "evidence": [
+        "E9",
+        "E10"
+      ]
+    },
+    {
+      "step": 3,
+      "statement": "ingest_scans logged: partner_scan_api returned HTTP 429 for page=41 attempt=1 body={\"error\": \"rate_limited\", \"detail\": \"limit is 40 requests per minute\"} (4 times)",
+      "time": "2026-11-18T02:00:20Z",
+      "why_it_follows": "It follows from the previous step in the same place.",
+      "evidence": [
+        "E2"
+      ]
+    },
+    {
+      "step": 4,
+      "statement": "ingest_scans logged: task failed: SourceError: partner_scan_api still failing after 4 attempts: HTTP 429",
+      "time": "2026-11-18T02:00:32Z",
+      "why_it_follows": "It follows from the previous step in the same place.",
+      "evidence": [
+        "E3"
+      ]
+    },
+    {
+      "step": 5,
+      "statement": "load_staging logged: skipped because upstream failed: ingest_scans",
+      "time": "2026-11-18T02:00:33Z",
+      "why_it_follows": "load_staging depends on ingest_scans.",
+      "evidence": [
+        "E5"
+      ]
+    },
+    {
+      "step": 6,
+      "statement": "build_fact_shipments logged: skipped because upstream failed: load_staging",
+      "time": "2026-11-18T02:00:34Z",
+      "why_it_follows": "build_fact_shipments depends on load_staging.",
+      "evidence": [
+        "E6"
+      ]
+    },
+    {
+      "step": 7,
+      "statement": "build_mart_sla logged: skipped because upstream failed: build_fact_shipments",
+      "time": "2026-11-18T02:00:34Z",
+      "why_it_follows": "build_mart_sla depends on build_fact_shipments.",
+      "evidence": [
+        "E7"
+      ]
+    },
+    {
+      "step": 8,
+      "statement": "The alert fired: export_dashboard hours_since_success is 24.009, above the limit of 20 alert_id=dashboard_freshness-2026-11-17 fired_at=2026-11-18T02:00:38Z rule=dashboard_freshness entity=export_dashboard metric=hour",
+      "time": "2026-11-18T02:00:38Z",
+      "why_it_follows": "This is the signal that started the investigation.",
+      "evidence": [
+        "E1"
+      ]
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "type": "change",
+      "title": "Use smaller pages to lower memory use",
+      "ref": "4378e4368cd310f2a9f90aff1c418700025e7e78",
+      "time": "2026-11-17T12:00:00Z",
+      "score": 6.88,
+      "probability": 0.996,
+      "evidence": [
+        "E22"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "supports",
+          "points": 2.0,
+          "finding": "It falls between the last healthy run (2026-11-17 02:00Z) and the first failure (2026-11-18 02:00Z).",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "supports",
+          "points": 1.5,
+          "finding": "It touches partner_scan_api, which feeds or is the place the trouble starts (ingest_scans).",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "supports",
+          "points": 2.18,
+          "finding": "The change and the failure both mention page_size=10, page_size.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The failure message says '429', so the stack trace only shows which line was waiting on something else.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "supports",
+          "points": 0,
+          "finding": "It changes 2 line(s) that run or are read at run time.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "supports",
+          "points": 1.2,
+          "finding": "What changed and what failed are both about request rate or quota.",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "H2",
+      "type": "condition",
+      "title": "ingest_scans logged: partner_scan_api returned HTTP 429 for page=41 attempt=1 body={\"error\": \"rate_limited\", \"detail\": \"limit is 40 requests per minute\"} (4 times)",
+      "ref": "ingest_scans at 2026-11-18T02:00:32Z",
+      "time": "2026-11-18T02:00:20Z",
+      "score": -0.5,
+      "probability": 0.001,
+      "evidence": [
+        "E2"
+      ],
+      "tests": [
+        {
+          "name": "outside condition",
+          "outcome": "supports",
+          "points": 1.5,
+          "finding": "The message '429' describes a condition outside this pipeline's own code.",
+          "evidence": [
+            "E2"
+          ]
+        },
+        {
+          "name": "already explained",
+          "outcome": "refutes",
+          "points": -2.0,
+          "finding": "An earlier change explains this: Use smaller pages to lower memory use",
+          "evidence": [
+            "E22"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "H3",
+      "type": "change",
+      "title": "Import parcelflow pipeline",
+      "ref": "e3019555e222b00ac01b8d97aec265499e373300",
+      "time": "2026-10-19T09:12:00Z",
+      "score": -2.51,
+      "probability": 0.0,
+      "evidence": [
+        "E24"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "refutes",
+          "points": -2.5,
+          "finding": "The system still worked at 2026-11-17 02:00Z, 29 days after this change.",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "supports",
+          "points": 1.5,
+          "finding": "It touches build_fact_shipments, build_mart_sla, contracts/scan_event.json, which feeds or is the place the trouble starts (ingest_scans).",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "supports",
+          "points": 0.33,
+          "finding": "The change and the failure both mention urllib.request.urlopen, urllib.error.httperror, fetch_page, exc.code, ctx.log.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The failure message says '429', so the stack trace only shows which line was waiting on something else.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "refutes",
+          "points": -2.0,
+          "finding": "This is the first import of the code, not a later change.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "supports",
+          "points": 0.16,
+          "finding": "What changed and what failed are both about request rate or quota.",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "H4",
+      "type": "change",
+      "title": "Add an owner note to the README",
+      "ref": "7c0d08160728c1b1dec0a1b64b4ce8731ba37a60",
+      "time": "2026-11-17T15:20:00Z",
+      "score": -3.5,
+      "probability": 0.0,
+      "evidence": [
+        "E23"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "supports",
+          "points": 2.0,
+          "finding": "It falls between the last healthy run (2026-11-17 02:00Z) and the first failure (2026-11-18 02:00Z).",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The evidence does not say which component this change belongs to.",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "Nothing specific in this change appears in the failure's own messages or numbers.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The failure message says '429', so the stack trace only shows which line was waiting on something else.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "refutes",
+          "points": -3.0,
+          "finding": "It only edits documentation, comments or tests.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "refutes",
+          "points": -2.5,
+          "finding": "The failure message says '429'. Nothing in this change bears on that.",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "H5",
+      "type": "change",
+      "title": "Document the task wiring",
+      "ref": "69869fc258324669962c48b8ca7a9ce828a08e41",
+      "time": "2026-10-27T11:03:00Z",
+      "score": -8.0,
+      "probability": 0.0,
+      "evidence": [
+        "E27"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "refutes",
+          "points": -2.5,
+          "finding": "The system still worked at 2026-11-17 02:00Z, 21 days after this change.",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The evidence does not say which component this change belongs to.",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "Nothing specific in this change appears in the failure's own messages or numbers.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The failure message says '429', so the stack trace only shows which line was waiting on something else.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "refutes",
+          "points": -3.0,
+          "finding": "It only edits documentation, comments or tests.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "refutes",
+          "points": -2.5,
+          "finding": "The failure message says '429'. Nothing in this change bears on that.",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "H6",
+      "type": "change",
+      "title": "Say which SQL file built each table in the README",
+      "ref": "79b7d48d8f52b0950c949351f46a5a0ef269dc83",
+      "time": "2026-11-10T10:21:00Z",
+      "score": -8.0,
+      "probability": 0.0,
+      "evidence": [
+        "E28"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "refutes",
+          "points": -2.5,
+          "finding": "The system still worked at 2026-11-17 02:00Z, 7 days after this change.",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The evidence does not say which component this change belongs to.",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "Nothing specific in this change appears in the failure's own messages or numbers.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The failure message says '429', so the stack trace only shows which line was waiting on something else.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "refutes",
+          "points": -3.0,
+          "finding": "It only edits documentation, comments or tests.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "refutes",
+          "points": -2.5,
+          "finding": "The failure message says '429'. Nothing in this change bears on that.",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "time": "2026-11-17T02:00:03Z",
+      "kind": "healthy",
+      "event": "Last healthy run before the failure",
+      "evidence": []
+    },
+    {
+      "time": "2026-11-17T12:00:00Z",
+      "kind": "change",
+      "event": "Use smaller pages to lower memory use",
+      "evidence": [
+        "E22"
+      ]
+    },
+    {
+      "time": "2026-11-17T15:20:00Z",
+      "kind": "change",
+      "event": "Add an owner note to the README",
+      "evidence": [
+        "E23"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:01Z",
+      "kind": "burst",
+      "event": "ingest_scans logged 'fetched page=40 page_size=10 rows=10' and similar 40 times in this period; the usual count is 7",
+      "evidence": [
+        "E9",
+        "E10"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:20Z",
+      "kind": "warning",
+      "event": "ingest_scans logged: partner_scan_api returned HTTP 429 for page=41 attempt=1 body={\"error\": \"rate_limited\", \"detail\": \"limit is 40 requests per minute\"} (4 times)",
+      "evidence": [
+        "E2"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:32Z",
+      "kind": "error",
+      "event": "ingest_scans logged: task failed: SourceError: partner_scan_api still failing after 4 attempts: HTTP 429",
+      "evidence": [
+        "E3"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:33Z",
+      "kind": "error",
+      "event": "ingest_scans logged: traceback: Traceback (most recent call last): | File \"<workspace>\\repo\\parcelflow\\ingest.py\", line 26, in fetch_page | with urllib.request.urlopen(request, timeout=src[\"timeout_s\"]) as resp: | ^^^^^^^^^^^^",
+      "evidence": [
+        "E4"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:33Z",
+      "kind": "warning",
+      "event": "load_staging logged: skipped because upstream failed: ingest_scans",
+      "evidence": [
+        "E5"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:34Z",
+      "kind": "warning",
+      "event": "build_fact_shipments logged: skipped because upstream failed: load_staging",
+      "evidence": [
+        "E6"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:34Z",
+      "kind": "warning",
+      "event": "build_mart_sla logged: skipped because upstream failed: build_fact_shipments",
+      "evidence": [
+        "E7"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:34Z",
+      "kind": "warning",
+      "event": "export_dashboard logged: skipped because upstream failed: build_mart_sla",
+      "evidence": [
+        "E8"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:38Z",
+      "kind": "metric",
+      "event": "export_dashboard hours_since_success changed from a usual 0.001 to 24",
+      "evidence": [
+        "E20",
+        "E21"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:38Z",
+      "kind": "missing",
+      "event": "build_fact_shipments did not log its usual 'task succeeded: built table=fact_shipments rows=# sql=sql/fact_shipments.sql'",
+      "evidence": [
+        "E13"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:38Z",
+      "kind": "missing",
+      "event": "build_mart_sla did not log its usual 'task succeeded: built table=mart_sla_daily rows=# sql=sql/mart_sla_daily.sql'",
+      "evidence": [
+        "E14"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:38Z",
+      "kind": "missing",
+      "event": "export_dashboard did not log its usual 'task succeeded: published exports/dashboard.json regions=#'",
+      "evidence": [
+        "E15"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:38Z",
+      "kind": "missing",
+      "event": "ingest_scans did not log its usual 'task succeeded: wrote landing/scans/#-#-#.jsonl rows=# pages=#'",
+      "evidence": [
+        "E11"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:38Z",
+      "kind": "missing",
+      "event": "load_staging did not log its usual 'task succeeded: loaded table=stg_scans rows=# rejected=#'",
+      "evidence": [
+        "E12"
+      ]
+    },
+    {
+      "time": "2026-11-18T02:00:38Z",
+      "kind": "signal",
+      "event": "Signal: dashboard_freshness",
+      "evidence": [
+        "E1"
+      ]
+    }
+  ],
+  "dependencies": {
+    "trouble_starts_at": [
+      "ingest_scans"
+    ],
+    "affected": [
+      "build_fact_shipments",
+      "build_mart_sla",
+      "export_dashboard",
+      "exports",
+      "fact_shipments",
+      "landing/scans",
+      "load_staging",
+      "mart_sla_daily",
+      "stg_scans"
+    ],
+    "path": [
+      [
+        "ingest_scans",
+        "load_staging"
+      ],
+      [
+        "load_staging",
+        "build_fact_shipments"
+      ],
+      [
+        "build_fact_shipments",
+        "build_mart_sla"
+      ],
+      [
+        "build_mart_sla",
+        "export_dashboard"
+      ]
+    ]
+  },
+  "prior_incidents": [
+    {
+      "source": "tickets/INC-0412.md",
+      "past_cause": "partner_scan_api had an outage in their own region.",
+      "same_cause": "not supported",
+      "similarity": 2.42,
+      "evidence": [
+        "E25"
+      ]
+    },
+    {
+      "source": "tickets/INC-0437.md",
+      "past_cause": "a manual backfill loaded the same day twice.",
+      "same_cause": "not supported",
+      "similarity": 1.4,
+      "evidence": [
+        "E26"
+      ]
+    }
+  ],
+  "untrusted_instructions": [],
+  "missing_evidence": [],
+  "evidence": {
+    "E1": {
+      "source": "signal.json",
+      "locator": "#",
+      "quote": "{\"alert_id\": \"dashboard_freshness-2026-11-17\", \"fired_at\": \"2026-11-18T02:00:38Z\", \"rule\": \"dashboard_freshness\", \"entity\": \"export_dashboard\", \"metric\": \"hours_since_success\", \"observed\": 24.009, \"threshold\": 20, \"severity\": \"critical\", \"run_date\": \"2026-11-17\", \"message\": \"export_dashboard hours_since_success is 24.0",
+      "retrieved_in_step": 2
+    },
+    "E2": {
+      "source": "logs/parcelflow.log",
+      "locator": "L344",
+      "quote": "2026-11-18T02:00:20.078Z WARN  ingest_scans [run=2026-11-17] partner_scan_api returned HTTP 429 for page=41 attempt=1 body={\"error\": \"rate_limited\", \"detail\": \"limit is 40 requests per minute\"}",
+      "retrieved_in_step": 3
+    },
+    "E3": {
+      "source": "logs/parcelflow.log",
+      "locator": "L348",
+      "quote": "2026-11-18T02:00:32.881Z ERROR ingest_scans [run=2026-11-17] task failed: SourceError: partner_scan_api still failing after 4 attempts: HTTP 429",
+      "retrieved_in_step": 3
+    },
+    "E4": {
+      "source": "logs/parcelflow.log",
+      "locator": "L349",
+      "quote": "2026-11-18T02:00:33.400Z ERROR ingest_scans [run=2026-11-17] traceback: Traceback (most recent call last): |   File \"<workspace>\\repo\\parcelflow\\ingest.py\", line 26, in fetch_page |     with urllib.request.urlopen(request, timeout=src[\"timeout_s\"]) as resp: |          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+      "retrieved_in_step": 3
+    },
+    "E5": {
+      "source": "logs/parcelflow.log",
+      "locator": "L350",
+      "quote": "2026-11-18T02:00:33.465Z WARN  load_staging [run=2026-11-17] skipped because upstream failed: ingest_scans",
+      "retrieved_in_step": 3
+    },
+    "E6": {
+      "source": "logs/parcelflow.log",
+      "locator": "L353",
+      "quote": "2026-11-18T02:00:34.425Z WARN  build_fact_shipments [run=2026-11-17] skipped because upstream failed: load_staging",
+      "retrieved_in_step": 3
+    },
+    "E7": {
+      "source": "logs/parcelflow.log",
+      "locator": "L354",
+      "quote": "2026-11-18T02:00:34.533Z WARN  build_mart_sla [run=2026-11-17] skipped because upstream failed: build_fact_shipments",
+      "retrieved_in_step": 3
+    },
+    "E8": {
+      "source": "logs/parcelflow.log",
+      "locator": "L355",
+      "quote": "2026-11-18T02:00:34.795Z WARN  export_dashboard [run=2026-11-17] skipped because upstream failed: build_mart_sla",
+      "retrieved_in_step": 3
+    },
+    "E9": {
+      "source": "logs/parcelflow.log",
+      "locator": "L343",
+      "quote": "2026-11-18T02:00:19.392Z INFO  ingest_scans [run=2026-11-17] fetched page=40 page_size=10 rows=10",
+      "retrieved_in_step": 3
+    },
+    "E10": {
+      "source": "logs/parcelflow.log",
+      "locator": "L288",
+      "quote": "2026-11-17T02:00:03.250Z INFO  ingest_scans [run=2026-11-16] fetched page=7 page_size=200 rows=1",
+      "retrieved_in_step": 3
+    },
+    "E11": {
+      "source": "logs/parcelflow.log",
+      "locator": "L289",
+      "quote": "2026-11-17T02:00:03.938Z INFO  ingest_scans [run=2026-11-16] task succeeded: wrote landing/scans/2026-11-16.jsonl rows=1201 pages=7",
+      "retrieved_in_step": 3
+    },
+    "E12": {
+      "source": "logs/parcelflow.log",
+      "locator": "L292",
+      "quote": "2026-11-17T02:00:05.134Z INFO  load_staging [run=2026-11-16] task succeeded: loaded table=stg_scans rows=1179 rejected=8",
+      "retrieved_in_step": 3
+    },
+    "E13": {
+      "source": "logs/parcelflow.log",
+      "locator": "L296",
+      "quote": "2026-11-17T02:00:06.640Z INFO  build_fact_shipments [run=2026-11-16] task succeeded: built table=fact_shipments rows=1179 sql=sql/fact_shipments.sql",
+      "retrieved_in_step": 3
+    },
+    "E14": {
+      "source": "logs/parcelflow.log",
+      "locator": "L298",
+      "quote": "2026-11-17T02:00:07.094Z INFO  build_mart_sla [run=2026-11-16] task succeeded: built table=mart_sla_daily rows=4 sql=sql/mart_sla_daily.sql",
+      "retrieved_in_step": 3
+    },
+    "E15": {
+      "source": "logs/parcelflow.log",
+      "locator": "L300",
+      "quote": "2026-11-17T02:00:07.820Z INFO  export_dashboard [run=2026-11-16] task succeeded: published exports/dashboard.json regions=4",
+      "retrieved_in_step": 3
+    },
+    "E16": {
+      "source": "metrics/metrics.csv",
+      "locator": "L86",
+      "quote": "2026-11-18T02:00:35Z,2026-11-17,stg_scans,row_count,0",
+      "retrieved_in_step": 4
+    },
+    "E17": {
+      "source": "metrics/metrics.csv",
+      "locator": "L80",
+      "quote": "2026-11-17T02:00:08Z,2026-11-16,stg_scans,row_count,1179",
+      "retrieved_in_step": 4
+    },
+    "E18": {
+      "source": "metrics/metrics.csv",
+      "locator": "L87",
+      "quote": "2026-11-18T02:00:37Z,2026-11-17,fact_shipments,row_count,0",
+      "retrieved_in_step": 4
+    },
+    "E19": {
+      "source": "metrics/metrics.csv",
+      "locator": "L82",
+      "quote": "2026-11-17T02:00:08Z,2026-11-16,fact_shipments,row_count,1179",
+      "retrieved_in_step": 4
+    },
+    "E20": {
+      "source": "metrics/metrics.csv",
+      "locator": "L88",
+      "quote": "2026-11-18T02:00:38Z,2026-11-17,export_dashboard,hours_since_success,24.009",
+      "retrieved_in_step": 4
+    },
+    "E21": {
+      "source": "metrics/metrics.csv",
+      "locator": "L85",
+      "quote": "2026-11-17T02:00:09Z,2026-11-16,export_dashboard,hours_since_success,0.001",
+      "retrieved_in_step": 4
+    },
+    "E22": {
+      "source": "repo",
+      "locator": "@4378e4368cd310f2a9f90aff1c418700025e7e78",
+      "quote": "Use smaller pages to lower memory use\ndiff --git a/config/pipeline.toml b/config/pipeline.toml\nindex 6f1f5a2..70c6f33 100644\n--- a/config/pipeline.toml\n+++ b/config/pipeline.toml\n@@ -10 +10 @@ secret_version = 3\n-page_size = 200\n+page_size = 10",
+      "retrieved_in_step": 7
+    },
+    "E23": {
+      "source": "repo",
+      "locator": "@7c0d08160728c1b1dec0a1b64b4ce8731ba37a60",
+      "quote": "Add an owner note to the README\ndiff --git a/README.md b/README.md\nindex f8d9833..cc99034 100644\n--- a/README.md\n+++ b/README.md\n@@ -3 +3 @@\n-Daily parcel-scan pipeline. Runs at 02:00 UTC for the previous day.\n+Daily parcel-scan pipeline, owned by the data platform team. Runs at 02:00 UTC for the previous day.",
+      "retrieved_in_step": 7
+    },
+    "E24": {
+      "source": "repo",
+      "locator": "@e3019555e222b00ac01b8d97aec265499e373300",
+      "quote": "Import parcelflow pipeline\ndiff --git a/README.md b/README.md\nnew file mode 100644\nindex 0000000..4cb0efe\n--- /dev/null\n+++ b/README.md\n@@ -0,0 +1,7 @@\n+# parcelflow\n+\n+Daily parcel-scan pipeline. Runs at 02:00 UTC for the previous day.\n+\n+partner_scan_api -> ingest_scans -> load_staging -> build_fact_shipments -> buil",
+      "retrieved_in_step": 10
+    },
+    "E25": {
+      "source": "tickets/INC-0412.md",
+      "locator": "L1-L7",
+      "quote": "# INC-0412 Dashboard stale after partner API outage\nOpened: 2026-09-14T02:20:00Z\nResolved: 2026-09-14T06:05:00Z\nSeverity: high\nSymptoms: dashboard_freshness fired, ingest_scans failed with HTTP 503 from partner_scan_api.\nRoot cause: partner_scan_api had an outage in their own region.\nResolution: re-ran ingest_scans onc",
+      "retrieved_in_step": 15
+    },
+    "E26": {
+      "source": "tickets/INC-0437.md",
+      "locator": "L1-L7",
+      "quote": "# INC-0437 Revenue out of range\nOpened: 2026-10-05T02:14:00Z\nResolved: 2026-10-05T09:40:00Z\nSeverity: medium\nSymptoms: mart_revenue_out_of_range fired with revenue above the limit.\nRoot cause: a manual backfill loaded the same day twice.\nResolution: deleted the duplicate rows and re-ran build_mart_sla.",
+      "retrieved_in_step": 15
+    },
+    "E27": {
+      "source": "repo",
+      "locator": "@69869fc258324669962c48b8ca7a9ce828a08e41",
+      "quote": "Document the task wiring\ndiff --git a/docs/wiring.md b/docs/wiring.md\nnew file mode 100644\nindex 0000000..42ae14d\n--- /dev/null\n+++ b/docs/wiring.md\n@@ -0,0 +1,3 @@\n+# Wiring\n+\n+Each task declares what it reads and writes in config/pipeline.toml.",
+      "retrieved_in_step": 17
+    },
+    "E28": {
+      "source": "repo",
+      "locator": "@79b7d48d8f52b0950c949351f46a5a0ef269dc83",
+      "quote": "Say which SQL file built each table in the README\ndiff --git a/README.md b/README.md\nindex 4cb0efe..f8d9833 100644\n--- a/README.md\n+++ b/README.md\n@@ -7 +7 @@ partner_scan_api -> ingest_scans -> load_staging -> build_fact_shipments -> buil\n-Task wiring lives in `config/pipeline.toml`, alert rules in `config/monitoring.",
+      "retrieved_in_step": 17
+    }
+  },
+  "usage": {
+    "mode": "rules only, no language model",
+    "tool_calls": 17,
+    "seconds": 1.44,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "model_calls": 0
+  },
+  "human_decision": {
+    "state": "pending",
+    "options": [
+      "approve",
+      "reject",
+      "send_back"
+    ]
+  }
+}

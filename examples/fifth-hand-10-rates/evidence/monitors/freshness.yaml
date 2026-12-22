@@ -1,0 +1,5 @@
+monitors:
+  - name: freshness-check
+    table: fuel_rates
+    timezone: Asia/Kolkata
+    max_age_hours: 6

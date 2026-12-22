@@ -1,0 +1,8 @@
+{
+  "edges": [
+    {
+      "from": "rates-load",
+      "to": "fuel_rates"
+    }
+  ]
+}

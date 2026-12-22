@@ -1,0 +1,6 @@
+{
+  "alert": "manifest-api has no ready pods",
+  "service": "manifest-api",
+  "fired_at": "2026-12-10T20:04:00Z",
+  "severity": "critical"
+}

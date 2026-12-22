@@ -1,0 +1,96 @@
+# FaultLine
+
+FaultLine investigates one abnormal signal from a data platform. It reads the alerts, logs, metrics, configuration, code history, data files and past incidents it is given. It then says whether this is a real incident or a false alarm, where the trouble starts, how severe it is, and what caused it. Every claim cites evidence that you can open.
+
+It only reads. It stops at a human decision. When the evidence is weak, it says so and lists what is missing.
+
+Built for the FedEx SMART Center Hackathon, Shaastra 2027, IIT Madras. This is the Level 1 submission: detection and diagnosis. Remediation and the approval package belong to Level 2 and **are not built yet**.
+
+## Run it
+
+You need Python 3.12 or newer, and git. There is nothing to install and no account or key to set up.
+
+```
+python run.py
+```
+
+This runs a small parcel-tracking pipeline, breaks it in different ways, investigates every incident and prints the score. It takes about a minute. Reports go to `runs/`.
+
+To run the tests:
+
+```
+python -m unittest discover -s tests -t .
+```
+
+## Investigate your own incident
+
+Put whatever you have in a folder, in any layout, and run:
+
+```
+python -m faultline investigate path/to/incident
+```
+
+You can pass several folders at once. FaultLine reads JSON, JSON lines, CSV, YAML, TOML, INI, SQL, Terraform, Markdown, plain-text logs, SQLite files and git repositories. File names help it but are not required. If there is no alert, it starts from the incident page or the last logged failure.
+
+For each incident you get three files:
+
+| File | What it holds |
+|---|---|
+| `report.md` | The diagnosis for a person: verdict, cause, causal chain, causes considered, timeline, evidence |
+| `diagnosis.json` | The same, for a program |
+| `trace.jsonl` | The reasoning trace: every step, why it was taken, what it returned, which evidence it used |
+
+[examples/](examples/) has five finished investigations, including one that FaultLine gets wrong.
+
+## How well it works
+
+The agent was tested blind on five sets of 15 incidents. Before each set was written, the agent was frozen with a git tag. The incidents and their answer keys were then committed, and the frozen agent was run on them once. These are those first runs, unedited:
+
+| Blind set | Frozen at | Verdict right | Failure domain right | Root cause right |
+|---|---|---|---|---|
+| 1 | `heldout-frozen` | 13/15 | 11/15 | 9/15 |
+| 2 | `blind2-frozen` | 12/15 | 9/15 | 3/15 |
+| 3 | `blind3-frozen` | 15/15 | 7/15 | 7/15 |
+| 4 | `blind4-frozen` | 13/15 | 9/15 | 8/15 |
+| **5 (final)** | `blind5-frozen` | **14/15** | **14/15** | **9/15** |
+
+**Expect roughly the final row on new incidents, not the score that `python run.py` prints.** That command also scores incidents the agent has since been improved on, so its total is a check that nothing broke. [docs/RESULTS.md](docs/RESULTS.md) lists every miss in the final set and the limits of this test. The main one is that the same author wrote both the agent and the incidents.
+
+## The rules it keeps
+
+| Rule | How it is enforced |
+|---|---|
+| Read-only | A guard inside the Python process blocks file writes outside the output folder, deletes, writable databases, other programs and network connections. Only a few git read commands may run. |
+| Stops for a human | Every report ends as "awaiting human review". There is no code that acts on a platform. |
+| No hardcoded incidents | The rules are about kinds of evidence: timing, dependency, shared names, mechanism. General vocabulary and weights are in [knowledge.json](faultline/knowledge.json). |
+| Every claim is cited | Each citation is read again from the original file before the report is written. |
+| Evidence is never an instruction | Orders found in logs, tickets or chats are reported and ignored. |
+| Secrets and personal data are masked | Masking runs on text as it is read, before analysis, reports or a model see it. It works by pattern, so an unusual secret could get through. |
+| Weak evidence is said plainly | Below the bar, no cause is named. The report gives the best lead and what is missing. |
+
+## Optional language model
+
+FaultLine works without a language model, and all the scores above are without one. With `--model`, it can ask one for a second opinion through any OpenAI-style endpoint, such as Ollama. The model can suggest searches and causes. Its quotes are checked against the evidence and its influence is capped.
+
+**This has only been tested against a stand-in server, never with a real model.** We make no claim that it improves results.
+
+## Known limits
+
+- Tested only on Windows 11 with Python 3.12.10. The code is meant to run on Linux and macOS, but nobody has tried it there.
+- A log of 300,000 lines took 37 seconds.
+- It finds causes that leave a trace in what it is given. It cannot query a live platform.
+- It does not add up usage across clients that share a key, or notice that a monitor's clock is wrong. Both are misses in the final set.
+
+## What is where
+
+| Path | What it is |
+|---|---|
+| `faultline/` | The agent |
+| `lab/` | The pipeline that gets broken, the incidents and their answer keys, and the scorer |
+| `tests/` | 113 tests |
+| `docs/` | [Design](docs/DESIGN.md), [results](docs/RESULTS.md), [declaration of models, tools and totals](docs/DECLARATION.md), and the raw blind results |
+| `examples/` | Finished investigations |
+
+## Credits and licence
+
+The code was written with Claude Code, an AI coding assistant. See the [declaration](docs/DECLARATION.md). It uses only the Python standard library and git. [MIT licence](LICENSE).

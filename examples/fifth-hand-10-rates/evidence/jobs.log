@@ -1,0 +1,22 @@
+2026-12-01T06:00:04Z INFO rates-load finished table=fuel_rates rows=3101
+2026-12-01T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-02T06:00:04Z INFO rates-load finished table=fuel_rates rows=3102
+2026-12-02T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-03T06:00:04Z INFO rates-load finished table=fuel_rates rows=3103
+2026-12-03T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-04T06:00:04Z INFO rates-load finished table=fuel_rates rows=3104
+2026-12-04T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-05T06:00:04Z INFO rates-load finished table=fuel_rates rows=3105
+2026-12-05T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-06T06:00:04Z INFO rates-load finished table=fuel_rates rows=3106
+2026-12-06T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-07T06:00:04Z INFO rates-load finished table=fuel_rates rows=3107
+2026-12-07T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-08T06:00:04Z INFO rates-load finished table=fuel_rates rows=3108
+2026-12-08T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-09T06:00:04Z INFO rates-load finished table=fuel_rates rows=3109
+2026-12-09T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-10T06:00:04Z INFO rates-load finished table=fuel_rates rows=3110
+2026-12-10T09:00:00Z INFO freshness-check fuel_rates age_hours=3.0
+2026-12-11T06:00:04Z INFO rates-load finished table=fuel_rates rows=3111
+2026-12-11T09:00:00Z INFO freshness-check fuel_rates age_hours=8.5

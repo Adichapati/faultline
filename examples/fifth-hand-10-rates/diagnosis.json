@@ -1,0 +1,169 @@
+{
+  "schema": "faultline.diagnosis/1",
+  "agent_version": "0.1.0",
+  "incident": "fifth-hand-10-rates",
+  "status": "awaiting_human_review",
+  "signal": {
+    "rule": "fuel_rates is stale",
+    "time": "2026-12-11T09:00:00Z",
+    "entity": "fuel_rates",
+    "metric": "age_hours",
+    "observed": 8.5,
+    "threshold": 6.0,
+    "text": "alert=fuel_rates is stale table=fuel_rates metric=age_hours observed=8.5 threshold=6 fired_at=2026-12-11T09:00:00Z severity=high",
+    "evidence": [
+      "E1"
+    ]
+  },
+  "verdict": {
+    "decision": "inconclusive",
+    "kind": "incident",
+    "confidence": 0.5,
+    "reasons": [
+      {
+        "points": 0,
+        "reason": "Nothing besides the signal itself was found, so it can be neither confirmed nor ruled out.",
+        "evidence": [
+          "E1"
+        ]
+      }
+    ]
+  },
+  "failure_domain": "configuration_change",
+  "failure_domain_label": "Infrastructure or configuration change",
+  "second_domain": null,
+  "severity": {
+    "level": "SEV4",
+    "reasons": [
+      "Too little evidence to judge the impact."
+    ]
+  },
+  "root_cause": null,
+  "best_lead": {
+    "title": "Local time in monitors",
+    "ref": "5eedbee",
+    "probability": 0.82,
+    "evidence": [
+      "E2"
+    ]
+  },
+  "causal_chain": [],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "type": "change",
+      "title": "Local time in monitors",
+      "ref": "5eedbee",
+      "time": "2026-12-10T12:00:00Z",
+      "score": 2.5,
+      "probability": 0.818,
+      "evidence": [
+        "E2"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "supports",
+          "points": 1.0,
+          "finding": "It came 21 hours before the failure. There is no earlier healthy run to compare with.",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "supports",
+          "points": 1.5,
+          "finding": "It touches freshness-check, fuel_rates, which feeds or is the place the trouble starts (fuel_rates).",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "Nothing specific in this change appears in the failure's own messages or numbers.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "There is no stack trace to compare with.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "supports",
+          "points": 0,
+          "finding": "It changes 2 line(s) that run or are read at run time.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The change and the failure do not clearly concern the same mechanism.",
+          "evidence": []
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "time": "2026-12-10T12:00:00Z",
+      "kind": "change",
+      "event": "Local time in monitors",
+      "evidence": [
+        "E2"
+      ]
+    },
+    {
+      "time": "2026-12-11T09:00:00Z",
+      "kind": "signal",
+      "event": "Signal: fuel_rates is stale",
+      "evidence": [
+        "E1"
+      ]
+    }
+  ],
+  "dependencies": {
+    "trouble_starts_at": [
+      "fuel_rates"
+    ],
+    "affected": [],
+    "path": []
+  },
+  "prior_incidents": [],
+  "untrusted_instructions": [],
+  "missing_evidence": [
+    "No earlier healthy run to compare with, so 'abnormal' rests on the failure messages alone."
+  ],
+  "evidence": {
+    "E1": {
+      "source": "alert.json",
+      "locator": "#",
+      "quote": "{\"alert\": \"fuel_rates is stale\", \"table\": \"fuel_rates\", \"metric\": \"age_hours\", \"observed\": 8.5, \"threshold\": 6, \"fired_at\": \"2026-12-11T09:00:00Z\", \"severity\": \"high\"}",
+      "retrieved_in_step": 2
+    },
+    "E2": {
+      "source": "commits.json",
+      "locator": "#/0",
+      "quote": "{\"sha\": \"5eedbee\", \"date\": \"2026-12-10T12:00:00Z\", \"message\": \"Local time in monitors\", \"files\": [\"monitors/freshness.yaml\"], \"diff\": \"--- a/monitors/freshness.yaml\\n+++ b/monitors/freshness.yaml\\n@@ -4 +4 @@\\n-    timezone: UTC\\n+    timezone: Asia/Kolkata\"}",
+      "retrieved_in_step": 7
+    }
+  },
+  "usage": {
+    "mode": "rules only, no language model",
+    "tool_calls": 14,
+    "seconds": 0.02,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "model_calls": 0
+  },
+  "human_decision": {
+    "state": "pending",
+    "options": [
+      "approve",
+      "reject",
+      "send_back"
+    ]
+  }
+}

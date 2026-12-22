@@ -1,0 +1,6 @@
+{
+  "alert": "label-sync failed",
+  "job": "label-sync",
+  "fired_at": "2026-12-10T04:20:00Z",
+  "severity": "high"
+}

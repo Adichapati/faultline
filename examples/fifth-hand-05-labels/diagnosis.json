@@ -1,0 +1,392 @@
+{
+  "schema": "faultline.diagnosis/1",
+  "agent_version": "0.1.0",
+  "incident": "fifth-hand-05-labels",
+  "status": "awaiting_human_review",
+  "signal": {
+    "rule": "label-sync failed",
+    "time": "2026-12-10T04:20:00Z",
+    "entity": "label-sync",
+    "metric": null,
+    "observed": null,
+    "threshold": null,
+    "text": "alert=label-sync failed job=label-sync fired_at=2026-12-10T04:20:00Z severity=high",
+    "evidence": [
+      "E1"
+    ]
+  },
+  "verdict": {
+    "decision": "real_incident",
+    "kind": "incident",
+    "confidence": 0.92,
+    "reasons": [
+      {
+        "points": 2.5,
+        "reason": "1 new kind(s) of failure message appeared, starting with: label-sync logged: label-sync: google.auth.exceptions.RefreshError: ('invalid_grant: Invalid JWT Signature.', {'error': 'invalid_grant'}) for label-sync@acme-ops.iam.gserviceaccount.com",
+        "evidence": [
+          "E2"
+        ]
+      }
+    ]
+  },
+  "failure_domain": "auth_connectivity",
+  "failure_domain_label": "Authentication, permissions or connectivity",
+  "second_domain": null,
+  "severity": {
+    "level": "SEV3",
+    "reasons": [
+      "Work stopped: a step failed outright."
+    ]
+  },
+  "root_cause": {
+    "statement": "A change caused this. google.iam.admin.v1.DisableServiceAccountKey on projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com/keys/9f3c by [EMAIL_1",
+    "ref": "google.iam.admin.v1.DisableServiceAccountKey",
+    "type": "change",
+    "time": "2026-12-09T16:20:00Z",
+    "confidence": 0.43,
+    "level": "low",
+    "evidence": [
+      "E3"
+    ]
+  },
+  "best_lead": null,
+  "causal_chain": [
+    {
+      "step": 1,
+      "statement": "google.iam.admin.v1.DisableServiceAccountKey on projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com/keys/9f3c by [EMAIL_1",
+      "time": "2026-12-09T16:20:00Z",
+      "why_it_follows": "",
+      "evidence": [
+        "E3"
+      ]
+    },
+    {
+      "step": 2,
+      "statement": "label-sync logged: label-sync: google.auth.exceptions.RefreshError: ('invalid_grant: Invalid JWT Signature.', {'error': 'invalid_grant'}) for label-sync@acme-ops.iam.gserviceaccount.com",
+      "time": "2026-12-10T04:15:00Z",
+      "why_it_follows": "It shares acme-ops with the cause.",
+      "evidence": [
+        "E2"
+      ]
+    },
+    {
+      "step": 3,
+      "statement": "The alert fired: alert=label-sync failed job=label-sync fired_at=2026-12-10T04:20:00Z severity=high",
+      "time": "2026-12-10T04:20:00Z",
+      "why_it_follows": "This is the signal that started the investigation.",
+      "evidence": [
+        "E1"
+      ]
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "H1",
+      "type": "change",
+      "title": "google.iam.admin.v1.DisableServiceAccountKey on projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com/keys/9f3c by [EMAIL_1",
+      "ref": "google.iam.admin.v1.DisableServiceAccountKey",
+      "time": "2026-12-09T16:20:00Z",
+      "score": 4.91,
+      "probability": 0.446,
+      "evidence": [
+        "E3"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "supports",
+          "points": 2.0,
+          "finding": "It falls between the last healthy run (2026-12-09 04:15Z) and the first failure (2026-12-10 04:15Z).",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "supports",
+          "points": 1.5,
+          "finding": "It touches label-sync, which feeds or is the place the trouble starts (label-sync).",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "supports",
+          "points": 0.21,
+          "finding": "The change and the failure both mention acme-ops.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "There is no stack trace to compare with.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "No line-by-line difference is available.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "supports",
+          "points": 1.2,
+          "finding": "What changed and what failed are both about credentials and permissions.",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "H2",
+      "type": "change",
+      "title": "google.iam.admin.v1.ListServiceAccountKeys on projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com by [EMAIL_2]",
+      "ref": "google.iam.admin.v1.ListServiceAccountKeys",
+      "time": "2026-12-09T17:00:00Z",
+      "score": 4.91,
+      "probability": 0.446,
+      "evidence": [
+        "E5"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "supports",
+          "points": 2.0,
+          "finding": "It falls between the last healthy run (2026-12-09 04:15Z) and the first failure (2026-12-10 04:15Z).",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "supports",
+          "points": 1.5,
+          "finding": "It touches label-sync, which feeds or is the place the trouble starts (label-sync).",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "supports",
+          "points": 0.21,
+          "finding": "The change and the failure both mention acme-ops.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "There is no stack trace to compare with.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "No line-by-line difference is available.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "supports",
+          "points": 1.2,
+          "finding": "What changed and what failed are both about credentials and permissions.",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "H3",
+      "type": "change",
+      "title": "google.iam.admin.v1.DisableServiceAccountKey on projects/-/serviceAccounts/old-reports@acme-ops.iam.gserviceaccount.com/keys/11aa by [EMAIL_",
+      "ref": "google.iam.admin.v1.DisableServiceAccountKey",
+      "time": "2026-12-09T16:21:00Z",
+      "score": 3.41,
+      "probability": 0.099,
+      "evidence": [
+        "E4"
+      ],
+      "tests": [
+        {
+          "name": "timing",
+          "outcome": "supports",
+          "points": 2.0,
+          "finding": "It falls between the last healthy run (2026-12-09 04:15Z) and the first failure (2026-12-10 04:15Z).",
+          "evidence": []
+        },
+        {
+          "name": "location",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The evidence does not say which component this change belongs to.",
+          "evidence": []
+        },
+        {
+          "name": "shared details",
+          "outcome": "supports",
+          "points": 0.21,
+          "finding": "The change and the failure both mention acme-ops.",
+          "evidence": []
+        },
+        {
+          "name": "stack trace",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "There is no stack trace to compare with.",
+          "evidence": []
+        },
+        {
+          "name": "real effect",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "No line-by-line difference is available.",
+          "evidence": []
+        },
+        {
+          "name": "same mechanism",
+          "outcome": "supports",
+          "points": 1.2,
+          "finding": "What changed and what failed are both about credentials and permissions.",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "id": "H4",
+      "type": "condition",
+      "title": "label-sync logged: label-sync: google.auth.exceptions.RefreshError: ('invalid_grant: Invalid JWT Signature.', {'error': 'invalid_grant'}) for label-sync@acme-ops.iam.gserviceaccount.com",
+      "ref": "label-sync at 2026-12-10T04:15:00Z",
+      "time": "2026-12-10T04:15:00Z",
+      "score": -2.0,
+      "probability": 0.0,
+      "evidence": [
+        "E2"
+      ],
+      "tests": [
+        {
+          "name": "outside condition",
+          "outcome": "unknown",
+          "points": 0,
+          "finding": "The message does not point to an outside condition.",
+          "evidence": [
+            "E2"
+          ]
+        },
+        {
+          "name": "already explained",
+          "outcome": "refutes",
+          "points": -2.0,
+          "finding": "An earlier change explains this: google.iam.admin.v1.DisableServiceAccountKey on projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com/keys/9f3c by [EMAIL_1",
+          "evidence": [
+            "E3"
+          ]
+        }
+      ]
+    }
+  ],
+  "timeline": [
+    {
+      "time": "2026-12-09T04:15:00Z",
+      "kind": "healthy",
+      "event": "Last healthy run before the failure",
+      "evidence": []
+    },
+    {
+      "time": "2026-12-09T16:20:00Z",
+      "kind": "change",
+      "event": "google.iam.admin.v1.DisableServiceAccountKey on projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com/keys/9f3c by [EMAIL_1",
+      "evidence": [
+        "E3"
+      ]
+    },
+    {
+      "time": "2026-12-09T16:21:00Z",
+      "kind": "change",
+      "event": "google.iam.admin.v1.DisableServiceAccountKey on projects/-/serviceAccounts/old-reports@acme-ops.iam.gserviceaccount.com/keys/11aa by [EMAIL_",
+      "evidence": [
+        "E4"
+      ]
+    },
+    {
+      "time": "2026-12-09T17:00:00Z",
+      "kind": "change",
+      "event": "google.iam.admin.v1.ListServiceAccountKeys on projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com by [EMAIL_2]",
+      "evidence": [
+        "E5"
+      ]
+    },
+    {
+      "time": "2026-12-10T04:15:00Z",
+      "kind": "error",
+      "event": "label-sync logged: label-sync: google.auth.exceptions.RefreshError: ('invalid_grant: Invalid JWT Signature.', {'error': 'invalid_grant'}) for label-sync@acme-ops.iam.gserviceaccount.com",
+      "evidence": [
+        "E2"
+      ]
+    },
+    {
+      "time": "2026-12-10T04:20:00Z",
+      "kind": "signal",
+      "event": "Signal: label-sync failed",
+      "evidence": [
+        "E1"
+      ]
+    }
+  ],
+  "dependencies": {
+    "trouble_starts_at": [
+      "label-sync"
+    ],
+    "affected": [],
+    "path": []
+  },
+  "prior_incidents": [],
+  "untrusted_instructions": [],
+  "missing_evidence": [
+    "No configuration, SQL or lineage that shows what depends on what."
+  ],
+  "evidence": {
+    "E1": {
+      "source": "alert.json",
+      "locator": "#",
+      "quote": "{\"alert\": \"label-sync failed\", \"job\": \"label-sync\", \"fired_at\": \"2026-12-10T04:20:00Z\", \"severity\": \"high\"}",
+      "retrieved_in_step": 2
+    },
+    "E2": {
+      "source": "label-sync.log",
+      "locator": "L10",
+      "quote": "2026-12-10 04:15:00,120 [ERROR] label-sync: google.auth.exceptions.RefreshError: ('invalid_grant: Invalid JWT Signature.', {'error': 'invalid_grant'}) for label-sync@acme-ops.iam.gserviceaccount.com",
+      "retrieved_in_step": 3
+    },
+    "E3": {
+      "source": "cloudaudit.json",
+      "locator": "#/0",
+      "quote": "{\"timestamp\": \"2026-12-09T16:20:00Z\", \"protoPayload\": {\"@type\": \"type.googleapis.com/google.cloud.audit.AuditLog\", \"methodName\": \"google.iam.admin.v1.DisableServiceAccountKey\", \"authenticationInfo\": {\"principalEmail\": \"[EMAIL_1]\"}, \"resourceName\": \"projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com/",
+      "retrieved_in_step": 7
+    },
+    "E4": {
+      "source": "cloudaudit.json",
+      "locator": "#/1",
+      "quote": "{\"timestamp\": \"2026-12-09T16:21:00Z\", \"protoPayload\": {\"@type\": \"type.googleapis.com/google.cloud.audit.AuditLog\", \"methodName\": \"google.iam.admin.v1.DisableServiceAccountKey\", \"authenticationInfo\": {\"principalEmail\": \"[EMAIL_1]\"}, \"resourceName\": \"projects/-/serviceAccounts/old-reports@acme-ops.iam.gserviceaccount.com",
+      "retrieved_in_step": 7
+    },
+    "E5": {
+      "source": "cloudaudit.json",
+      "locator": "#/2",
+      "quote": "{\"timestamp\": \"2026-12-09T17:00:00Z\", \"protoPayload\": {\"@type\": \"type.googleapis.com/google.cloud.audit.AuditLog\", \"methodName\": \"google.iam.admin.v1.ListServiceAccountKeys\", \"authenticationInfo\": {\"principalEmail\": \"[EMAIL_2]\"}, \"resourceName\": \"projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com\"}}",
+      "retrieved_in_step": 7
+    }
+  },
+  "usage": {
+    "mode": "rules only, no language model",
+    "tool_calls": 17,
+    "seconds": 0.03,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "model_calls": 0
+  },
+  "human_decision": {
+    "state": "pending",
+    "options": [
+      "approve",
+      "reject",
+      "send_back"
+    ]
+  }
+}

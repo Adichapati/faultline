@@ -1,0 +1,74 @@
+{
+  "items": [
+    {
+      "lastTimestamp": "2026-12-05T20:00:06Z",
+      "type": "Normal",
+      "reason": "Pulled",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "manifest-api-5"
+      },
+      "message": "Successfully pulled image registry.acme/manifest-api:41"
+    },
+    {
+      "lastTimestamp": "2026-12-06T20:00:06Z",
+      "type": "Normal",
+      "reason": "Pulled",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "manifest-api-6"
+      },
+      "message": "Successfully pulled image registry.acme/manifest-api:41"
+    },
+    {
+      "lastTimestamp": "2026-12-07T20:00:06Z",
+      "type": "Normal",
+      "reason": "Pulled",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "manifest-api-7"
+      },
+      "message": "Successfully pulled image registry.acme/manifest-api:41"
+    },
+    {
+      "lastTimestamp": "2026-12-08T20:00:06Z",
+      "type": "Normal",
+      "reason": "Pulled",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "manifest-api-8"
+      },
+      "message": "Successfully pulled image registry.acme/manifest-api:41"
+    },
+    {
+      "lastTimestamp": "2026-12-09T20:00:06Z",
+      "type": "Normal",
+      "reason": "Pulled",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "manifest-api-9"
+      },
+      "message": "Successfully pulled image registry.acme/manifest-api:41"
+    },
+    {
+      "lastTimestamp": "2026-12-10T20:01:06Z",
+      "type": "Warning",
+      "reason": "Failed",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "manifest-api-10"
+      },
+      "message": "Failed to pull image registry.acme/manifest-api:42: manifest unknown: manifest tagged by 42 is not found"
+    },
+    {
+      "lastTimestamp": "2026-12-10T20:03:06Z",
+      "type": "Warning",
+      "reason": "Failed",
+      "involvedObject": {
+        "kind": "Pod",
+        "name": "manifest-api-10"
+      },
+      "message": "Failed to pull image registry.acme/manifest-api:42: manifest unknown: manifest tagged by 42 is not found"
+    }
+  ]
+}

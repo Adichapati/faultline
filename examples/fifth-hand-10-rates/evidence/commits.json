@@ -1,0 +1,11 @@
+[
+  {
+    "sha": "5eedbee",
+    "date": "2026-12-10T12:00:00Z",
+    "message": "Local time in monitors",
+    "files": [
+      "monitors/freshness.yaml"
+    ],
+    "diff": "--- a/monitors/freshness.yaml\n+++ b/monitors/freshness.yaml\n@@ -4 +4 @@\n-    timezone: UTC\n+    timezone: Asia/Kolkata"
+  }
+]
