@@ -274,3 +274,111 @@ class IncomingDataTest(Bench):
         self.put("commits.json", [self.change("aaa0080", "loader/run.py", "    log('a')", "    log('b')", hunk="@@ -4 +4 @@")])
         self.assertIn("DRONE_DROP", self.cause()["statement"])
         self.assertEqual(self.report["root_cause"]["type"], "source_change")
+
+
+class WhatChangedTest(Bench):
+    def numbers(self, *tables, days=10):
+        rows = ["time,table,metric,value"]
+        for name, usual, last in tables:
+            rows += [f"2026-10-{d:02d}T05:00:00Z,{name},row_count,{(last if d == days else usual) + d % 3}" for d in range(1, days + 1)]
+        self.put("counts.csv", "\n".join(rows) + "\n")
+        name, _, last = tables[-1]
+        self.put("signal.json", {"alert": f"{name} looks wrong", "table": name, "metric": "row_count", "observed": last, "threshold": 700,
+                                 "fired_at": f"2026-10-{days:02d}T05:10:00Z"})
+
+    def test_an_added_sql_comment_changes_nothing(self):
+        from faultline.reasoning import changed_lines
+        self.assertEqual(changed_lines("--- a/x.sql\n+++ b/x.sql\n@@ -1 +1,2 @@\n+-- owner: the parcel desk\n--- old remark\n select 1"),
+                         ["+-- owner: the parcel desk", "--- old remark"])
+
+    def test_a_normal_step_in_between_clears_a_change_further_up(self):
+        self.numbers(("raw_scans", 1000, 1000), ("clean_scans", 900, 300))
+        self.put("lineage.json", {"edges": [{"from": "raw_scans", "to": "clean_scans"}]})
+        self.put("commits.json", [self.change("aaa0100", "models/raw_scans.sql", "select a, b", "select b, a", when="2026-10-09T14:00:00Z"),
+                                  self.change("bbb0101", "models/clean_scans.sql", "select x limit 5000", "select x limit 300", when="2026-10-09T12:00:00Z")])
+        self.assertEqual(self.cause()["ref"], "bbb0101")
+
+    def test_an_outside_error_that_used_to_be_survived_is_not_the_whole_story(self):
+        lines = []
+        for d in range(1, 8):
+            lines += [f"2026-10-{d:02d}T04:00:02Z WARN puller - partner answered HTTP 502, trying again"]
+            lines += [f"2026-10-{d:02d}T04:00:09Z INFO puller - finished rows=9{d}"] if d < 7 else ["2026-10-07T04:00:03Z ERROR puller - giving up after 1 attempts: HTTP 502"]
+        self.put("app.log", "\n".join(lines) + "\n")
+        self.put("signal.json", {"alert": "puller failed", "component": "puller", "fired_at": "2026-10-07T04:10:00Z"})
+        self.put("commits.json", [self.change("aaa0110", "puller/settings.yaml", "attempts: 5", "attempts: 1", when="2026-10-06T12:00:00Z")])
+        self.assertEqual(self.cause()["ref"], "aaa0110")
+
+    def test_a_limit_named_in_the_failure_and_lowered_the_day_before(self):
+        self.history("export refused: quota exceeded for MaxDailyExports")
+        self.put("console.csv", "when,who,what,old,new\n2026-10-05T15:00:00Z,ana,MaxDailyExports,500,50\n2026-10-05T16:00:00Z,raj,LogoColour,red,blue\n")
+        self.assertIn("MaxDailyExports went from 500 to 50", self.cause()["statement"])
+        self.assertGreaterEqual(self.report["root_cause"]["confidence"], 0.55)
+
+    def test_a_policy_block_is_traced_to_the_policy_change(self):
+        self.history("403 blocked by security policy")
+        self.put("audit.json", [
+            {"time": "2026-10-05T10:00:00Z", "eventName": "UpdateAccessPolicies", "principal": "sec", "resourceName": "org/77/guard"},
+            {"time": "2026-10-05T11:00:00Z", "eventName": "UpdateDashboard", "principal": "ops", "resourceName": "boards/9"}])
+        self.assertEqual(self.cause().get("ref"), "UpdateAccessPolicies")
+        self.assertEqual(self.report["failure_domain"], "auth_connectivity")
+
+    def test_redelivery_and_acknowledgement_belong_together(self):
+        from faultline.reasoning import mechanisms
+        self.assertTrue(mechanisms("message_redelivery_rate went up") & mechanisms("ackDeadlineSeconds: 5"))
+
+    def test_a_file_that_declares_one_job_belongs_to_that_job(self):
+        self.history("crashed: java.lang.NoSuchMethodError: scala.Foo", component="route-job")
+        self.put("infra/batch.yaml", "pool: batch\nruntime: '3.1'\njobs:\n  - name: route-job\n    writes: routes\n")
+        self.put("commits.json", [self.change("aaa0120", "infra/batch.yaml", "runtime: '2.9'", "runtime: '3.1'")])
+        self.cause()
+        location = next(t for t in self.report["hypotheses"][0]["tests"] if t["name"] == "location")
+        self.assertGreater(location["points"], 0)
+
+    def test_failure_classes_are_read_from_everyday_wording(self):
+        for message, wanted in (("could not translate host name db.internal to address", "auth_connectivity"),
+                                ("password authentication failed for user reader", "auth_connectivity"),
+                                ("insert rejected: no such field: palletCount", "schema_contract")):
+            self.history(message)
+            self.cause()
+            self.assertEqual(self.report["failure_domain"], wanted, message)
+
+    def test_a_flag_that_was_switched_is_a_configuration_change(self):
+        self.numbers(("fee_lines", 1000, 200))
+        self.put("switches.json", {"changes": [{"time": "2026-10-09T12:00:00Z", "flag": "fee_lines.merge-small", "old": "off", "new": "on", "changed_by": "x"}]})
+        self.assertIn("fee_lines.merge-small went from off to on", self.cause()["statement"])
+        self.assertEqual(self.report["failure_domain"], "configuration_change")
+
+
+class RhythmTest(Bench):
+    def test_the_first_of_the_month_is_compared_with_other_firsts(self):
+        from datetime import date, timedelta
+        day, rows = date(2026, 6, 20), ["time,table,metric,value"]
+        while day <= date(2026, 10, 1):
+            rows.append(f"{day}T05:00:00Z,rent_runs,row_count,{900 if day.day == 1 else 100 + day.day % 4}")
+            day += timedelta(days=1)
+        self.put("m.csv", "\n".join(rows) + "\n")
+        self.put("signal.json", {"alert": "rent_runs high", "table": "rent_runs", "metric": "row_count", "observed": 900, "threshold": 300, "fired_at": "2026-10-01T05:05:00Z"})
+        self.cause()
+        self.assertEqual(self.report["verdict"]["decision"], "false_alarm")
+        self.assertIn("month", json.dumps(self.report["verdict"]))
+
+    def test_work_that_came_late_is_measured_against_its_usual_time(self):
+        lines = []
+        for d in range(1, 9):
+            hour = 9 if d == 8 else 5
+            lines += [f"2026-10-{d:02d}T{hour:02d}:0{d % 4}:00Z INFO inbox - received rates_{d}.csv", f"2026-10-{d:02d}T{hour:02d}:2{d % 4}:00Z INFO rate-load - loaded rates rows=9{d}"]
+        self.put("app.log", "\n".join(lines) + "\n")
+        self.put("flow.yaml", "steps:\n  - name: inbox\n    writes: rate-files\n  - name: rate-load\n    reads: rate-files\n    writes: rates\n")
+        self.put("signal.json", {"alert": "rates not ready by 07:00", "table": "rates", "fired_at": "2026-10-08T07:00:00Z"})
+        said = self.cause().get("statement", "")
+        self.assertEqual(self.report["verdict"]["decision"], "real_incident")
+        self.assertIn("inbox", said)
+        self.assertIn("09:00", said)
+
+    def test_a_date_written_another_way_is_a_data_change(self):
+        for d in range(1, 8):
+            when = lambda i: f"0{d}.10.2026 {i % 24:02d}:{i % 60:02d}" if d == 7 else f"2026-10-0{d}T{i % 24:02d}:{i % 60:02d}:00Z"
+            self.put(f"inbox/2026-10-0{d}.json", [{"id": f"i{d}{i:03d}", "picked": when(i), "qty": 2} for i in range(60)])
+        self.put("signal.json", {"alert": "pick times look wrong", "fired_at": "2026-10-08T01:00:00Z"})
+        self.assertIn("picked", self.cause().get("statement", ""))
+        self.assertEqual(self.report["root_cause"]["type"], "source_change")

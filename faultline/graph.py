@@ -53,6 +53,10 @@ class Graph:
         own = {plain(p): p for p in places}.get(plain(place_of(source) or ""))
         return own or self.sections.get((source, parent))
 
+    def declared_in(self, source, places):
+        """The components that one configuration file sets up."""
+        return {name for (where, _), name in self.sections.items() if where == source and name in places}
+
     def _walk(self, start, step):
         seen, queue = {}, deque([(start, 0)])
         while queue:

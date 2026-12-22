@@ -33,7 +33,7 @@ class Signal:
 
 @dataclass
 class Anomaly:
-    kind: str  # error, warning, metric, shape, burst, missing, alert
+    kind: str  # error, warning, metric, shape, burst, repeat, late, missing, alert
     time: datetime
     entity: str | None
     summary: str
@@ -121,6 +121,7 @@ class Finder:
         latest = max((r.time for r in self.logs), default=None)
         self.now = signal.time or latest
         self.until = self.now + GRACE if self.now else None
+        self.everything = self.logs
         self.logs = [r for r in self.logs if self.until is None or r.time <= self.until]
         span = (self.logs[-1].time - self.logs[0].time) if self.logs else timedelta(0)
         self.unit = "%Y-%m-%d" if span > timedelta(days=2) else "%Y-%m-%dT%H" if span > timedelta(hours=6) else "%Y-%m-%dT%H:%M"
@@ -164,7 +165,7 @@ class Finder:
         for (component, _), records in bad.items():
             first = records[0]
             before = [r for r in self.logs if r.component == component and r.time < first.time and self.bucket(r.time) != self.bucket(first.time)]
-            sick = {self.bucket(r.time) for r in before if self.abnormal(r)}
+            sick = {self.bucket(r.time) for r in before if self.abnormal(r) and (r.component, template(r.text)) in bad}
             calm = [r for r in before if self.bucket(r.time) not in sick]
             # A period with no complaint counts as healthy; a line that says it finished is the better mark.
             healthy = [r.time for r in calm if SUCCESS.search(r.text)] or [r.time for r in calm]
@@ -239,6 +240,40 @@ class Finder:
                                          healthy_until=here[0].time, before=1, after=len(here), count=len(here), last=here[-1].time)
         return list(out.values())
 
+    def late(self, groups):
+        """Daily work that came well after its usual time, or had not come when the signal fired."""
+        if not self.daily or not self.now:
+            return []
+        today = self.bucket(self.now)
+        rest = [r for r in self.everything if self.bucket(r.time) == today]
+        if not rest:
+            return []  # nothing at all was handed over for this day, so an absence says nothing
+        out = {}
+        for (component, shape), records in groups.items():
+            first = {}
+            for r in records:
+                if self.bucket(r.time) != today and not self.abnormal(r):
+                    first.setdefault(self.bucket(r.time), r)
+            if not component or len(first) < 4 or self.now - records[0].time < 0.8 * timedelta(days=1) * len(first):
+                continue
+            clock = sorted(timedelta(hours=r.time.hour, minutes=r.time.minute) for r in first.values())
+            spread = clock[-1] - clock[0]
+            if spread > timedelta(minutes=90):
+                continue
+            midnight = self.now.replace(hour=0, minute=0, second=0, microsecond=0)
+            due, limit = midnight + clock[-1], midnight + clock[-1] + max(spread, timedelta(minutes=45))
+            came = next((r for r in rest if r.component == component and template(r.text) == shape), None)
+            if limit > self.now or came and came.time <= limit:
+                continue
+            usual, said = list(first.values())[-1], clean_message(came or records[-1])
+            what = f"logged '{said}' at {came.time:%H:%M}Z on {today}" if came else f"had not logged its usual '{template(said)}' by {self.now:%H:%M}Z on {today}"
+            event = Anomaly("late", due, component, f"{component} {what}; on earlier days that came by {due:%H:%M}Z", said, 1.5,
+                            [(r.source, r.locator, clean_message(r)[:60]) for r in (came, usual) if r], healthy_until=usual.time,
+                            last=came.time if came else None)
+            if component not in out or event.time < out[component].time:
+                out[component] = event
+        return list(out.values())
+
     # ---- numbers
 
     def measure(self, series):
@@ -257,10 +292,12 @@ class Finder:
                 (close(points[first_bad - 1].value, current.value) or climbing(points, first_bad)) and not usual_for_weekday(points, first_bad - 1):
             first_bad -= 1
         base = [p.value for p in points[:first_bad]]
-        seasonal = usual_for_weekday(points[:first_bad] + [current], first_bad)
+        line = points[:first_bad] + [current]
+        weekday, month = usual_for_weekday(line, first_bad), usual_for_month(line, first_bad)
+        seasonal = weekday or month
         return {"series": series, "current": current, "first_bad": points[first_bad], "last_good": points[first_bad - 1],
                 "usual": statistics.median(base), "low": min(base), "high": max(base), "odd": odd(current.value, base),
-                "seasonal": seasonal}
+                "seasonal": seasonal, "season": "on the same weekday" if weekday else "at the same point of the month"}
 
     @staticmethod
     def differs(metric, value, base):
@@ -350,6 +387,18 @@ def usual_for_weekday(points, i):
     return alike[-1] if alike and len(alike) >= len(same) / 2 else None
 
 
+def usual_for_month(points, i):
+    """An earlier point from the same date, or the same distance from the month's end, if nearly all of those agree."""
+    now = points[i]
+    left = lambda t: ((t.replace(day=28) + timedelta(days=4)).replace(day=1) - t).days
+    for place in (lambda t: t.day, left):
+        same = [p for p in points[:i] if place(p.time) == place(now.time) and now.time - p.time > timedelta(days=25)]
+        alike = [p for p in same if close(p.value, now.value, 0.15)]
+        if len(alike) >= 2 and len(alike) >= 0.75 * len(same):
+            return alike[-1]
+    return None
+
+
 def climbing(points, i):
     """The point before i lies between its own past and the later values, so the move was already under way."""
     before, now, last = points[i - 1].value, points[i].value, points[-1].value
@@ -396,6 +445,8 @@ def find_anomalies(store, signal):
         return []
     logs, buckets, groups = finder.log_events()
     found = logs + finder.bursts(buckets, groups) + finder.repeats(groups) + finder.number_events() + finder.shape_events()
+    if not logs:  # after a failure, everything behind it is late too, which adds nothing
+        found += finder.late(groups)
     start = min((a.time for a in found), default=signal.time)
     found += finder.other_alerts(start)
     return sorted(found, key=lambda a: (a.time, -a.strength, a.summary))

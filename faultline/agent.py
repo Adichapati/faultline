@@ -71,6 +71,8 @@ def investigate(folder, model=None):
     step = book.call("search_logs", "Find failure messages near the signal that are not part of the usual background.", until=iso(finder.until))
     logs, buckets, groups = finder.log_events() if finder.now else ([], [], {})
     bursts = finder.bursts(buckets, groups) + finder.repeats(groups) if finder.now else []
+    if finder.now and not logs:  # after a failure, everything behind it is late too, which adds nothing
+        bursts += finder.late(groups)
     for a in logs + bursts:
         book.cite(a.cites)
     step["result"] = f"{len(logs)} new failure message(s), {len(bursts)} change(s) in message volume, over {len(buckets)} period(s)"
@@ -338,7 +340,7 @@ def causal_chain(case, root, verdict, book):
         case.at_origin(a) or a.kind == "repeat" and case.at_origin_or_feeds(a))]
     again = [a for a in here if a.kind == "repeat"]
     here = [a for a in here if a.kind != "repeat"] + ([again[-1]] if again and any("duplicate" in a.summary for a in here) else [])
-    order = {"repeat": 0, "burst": 0, "shape": 1, "warning": 2, "error": 3, "metric": 4, "missing": 9}
+    order = {"repeat": 0, "burst": 0, "late": 1, "shape": 1, "warning": 2, "error": 3, "metric": 4, "missing": 9}
     entered = [a for a in here if a.kind != "missing" and not (a.kind == "error" and "raceback" in clean_message_of(a))]
     entered.sort(key=lambda a: (order[a.kind], a.time))
     for a in entered[:3]:

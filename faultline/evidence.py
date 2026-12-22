@@ -70,6 +70,7 @@ class Dataset:
     rows: int
     columns: dict
     stats: dict
+    forms: dict = field(default_factory=dict)  # column -> how its values are written -> share
 
 
 @dataclass
@@ -227,6 +228,8 @@ def classify(flat, hint):
         return "alert"
     if changes and time and (named or hint == "change"):
         return "change"
+    if time and before_after(flat) and pick(flat, ("actor", "who", "user", "by", "changed_by", "applied_by", "author", "principal")):
+        return "change"
     if hint == "change" and time and not (action and READ_VERB.match(words(action))):
         return "change"
     if keys & {"message", "msg", "textpayload", "jsonpayload", "protopayload", "level", "severity", "log_level"} or (
@@ -242,9 +245,20 @@ def describe(flat):
     return " ".join(([str(message)] if message else []) + rest)
 
 
+def before_after(flat):
+    """For entries that record a setting's old and new value: (setting, old, new)."""
+    found = [pick(flat, names) for names in (("what", "flag", "setting", "parameter", "property", "key", "field", "variable", "limit", "name"),
+                                             ("old", "old_value", "before", "previous", "previous_value", "from"),
+                                             ("new", "new_value", "after", "to", "current_value"))]
+    return tuple(str(x) for x in found) if all(x is not None and len(str(x)) <= 80 and "\n" not in str(x) for x in found) else None
+
+
 def change_title(flat):
     """What was done, to what, by whom, using whichever of these the entry records."""
     said = pick(flat, MESSAGE_KEYS)
+    moved = before_after(flat)
+    if moved:
+        said = (f"{said}: " if said else "") + "{} went from {} to {}".format(*moved)
     method, verb = pick(flat, ("methodname", "method", "operation", "eventname")), pick(flat, ACTION_KEYS)
     action = " ".join(dict.fromkeys(str(x) for x in (method, verb) if x))
     given = [pick(flat, names) for names in (("role", "permission", "privilege"), ("member", "grantee", "subject"))]
@@ -562,7 +576,7 @@ class Loader:
         if not rows and not found:
             return
         self.store.datasets.append(Dataset(name, re.sub(r"\d{4}-?\d{2}-?\d{2}([T_-]?\d{2,6})?", "<date>", name),
-                                           found[0] if found else None, total, columns, stats))
+                                           found[0] if found else None, total, columns, stats, column_forms(columns, flat_rows)))
 
     def database(self, path, name):
         try:
@@ -618,6 +632,22 @@ class Loader:
                 points.append(Point(parse_time(period) + timedelta(days=1), float(value), name, f"sql:{sql}"))
         self.store.series.append(Series(self.mask(f"{entity} {metric}"), entity, metric, points))
 
+    def add_forms(self, groups):
+        """Follow how a column is written from day to day, for columns that are written one way on at least one day."""
+        by_group = {}
+        for d in self.store.datasets:
+            by_group.setdefault(d.group, []).append(d)
+        for group, files in by_group.items():
+            usual = {(c, f) for d in files for c, forms in d.forms.items() for f, share in forms.items() if share >= 0.9}
+            if len({f for _, f in usual}) and len(files) > 3:
+                for d in files:
+                    when = parse_time(re.sub(r"^(\d{4})-?(\d{2})-?(\d{2})$", r"\1-\2-\3", d.period)) if d.period else None
+                    for column, f in sorted(usual) if when else ():
+                        if column in d.forms:
+                            what = f"share written like {f}"
+                            groups.setdefault((f"{group} {column} {what}", f"{group} {column}", what), []).append(
+                                Point(when + timedelta(days=1), d.forms[column].get(f, 0.0), d.source, f"stats:{column} {what}"))
+
     def add_series(self):
         groups = {}
         for r in self.store.records:
@@ -636,8 +666,26 @@ class Loader:
                     entity, _, what = metric.partition(" ") if " share where " in metric else metric.rpartition(" ")
                     groups.setdefault((f"{d.group} {metric}", d.group + (f" {entity}" if entity else ""), what), []).append(
                         Point(when + timedelta(days=1), value, d.source, "stats:" + metric))
+        self.add_forms(groups)
         for (name, entity, metric), points in groups.items():
             self.store.series.append(Series(name, entity, metric, sorted(points, key=lambda p: p.time)))
+
+
+def form(value):
+    """How a value is written, with every digit as 9 and every letter as x: 2026-01-31 is 9999-99-99."""
+    return re.sub(r"[A-Za-z]", "x", re.sub(r"\d", "9", str(value)[:40]))
+
+
+def column_forms(columns, rows):
+    """For each column of many different texts, the share of values written in each form."""
+    out = {}
+    for key in columns:
+        values = [r[key] for r in rows if isinstance(r.get(key), str) and r[key]]
+        if len(values) > 20 and len(set(values)) > 12:
+            forms = Counter(map(form, values))
+            if len(forms) <= 50:
+                out[key] = {f: round(n / len(values), 5) for f, n in forms.items()}
+    return out
 
 
 def column_stats(columns, rows):
@@ -764,6 +812,9 @@ def resolve(store, source, locator):
         loader = Loader(store.root)
         loader.file(path, source_file)
         found = next(d for d in loader.store.datasets if d.source == source)
+        column, written, how = locator[6:].partition(" share written like ")
+        if written:
+            return f"{locator[6:]}={found.forms.get(column, {}).get(how, 0.0)}"
         column, share, _ = locator[6:].partition(" share where ")
         return f"{locator[6:]}={found.stats[locator[6:]] if not share or locator[6:] in found.stats or column not in found.columns else 0.0}"
     text = decode(path.read_bytes())
