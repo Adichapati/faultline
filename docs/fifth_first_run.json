@@ -1,0 +1,303 @@
+{
+ "agent": "git tag blind5-frozen",
+ "note": "First run of the frozen agent on the fifth and final blind set.",
+ "rows": [
+  {
+   "incident": "fifth-lab-01-revenue",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "data_quality",
+   "confidence": 0.74,
+   "seconds": 1.48,
+   "said_cause": "The incoming data changed: in landing/scans/2026-11-17.jsonl, fee average went from a usual 9.98 to 169",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "data_quality",
+    "root": [
+     "fee"
+    ],
+    "summary": "Fees for the Mumbai depots arrived in paise instead of rupees."
+   }
+  },
+  {
+   "incident": "fifth-lab-02-rows",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.28,
+   "seconds": 1.56,
+   "said_cause": "A change caused this. In parcelflow/ingest.py, `if len(items) < src[\"page_size\"]:` became `if len(items) <= src[\"page_size\"]:` (8b36aab4e8c0, described as 'Avoid an extra empty request')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "application_code",
+    "root": [
+     "8b36aab4e8c0c5cfbd2aa42b643f7db4b17b37c7"
+    ],
+    "summary": "The loop now stops after the first full page, so only 200 rows are fetched."
+   }
+  },
+  {
+   "incident": "fifth-lab-03-rows",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "data_quality",
+   "confidence": 0.89,
+   "seconds": 1.35,
+   "said_cause": "The incoming data changed: in landing/scans/2026-11-17.jsonl, due_at null_rate went from a usual 0.00332 to 1",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "schema_contract",
+     "data_quality"
+    ],
+    "root": [
+     "due_at"
+    ],
+    "summary": "The partner stopped filling due_at. The contract requires it, so every row is rejected."
+   }
+  },
+  {
+   "incident": "fifth-hand-01-rollup",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "pipeline",
+   "confidence": 0.54,
+   "seconds": 0.04,
+   "said_cause": "The failure began here: airflow had not logged its usual 'DAG hub_rollup run scheduled__#-#-# started' by 03:00Z on 2026-12-11; on earlier days that came by 01:00Z. The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "pipeline",
+    "root": [
+     "backfill"
+    ],
+    "summary": "A backfill started by hand the evening before holds the only run slot, so the scheduled run waits."
+   }
+  },
+  {
+   "incident": "fifth-hand-02-cod",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "schema_contract",
+   "confidence": 0.86,
+   "seconds": 0.11,
+   "said_cause": "The incoming data changed: in gcs/cod-feed/cod_2026-12-11.csv, field sub_hub appeared",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "schema_contract",
+     "data_quality"
+    ],
+    "root": [
+     "sub_hub"
+    ],
+    "summary": "The file gained a sub_hub column, which the load job does not expect. The deployment only changed a log line."
+   }
+  },
+  {
+   "incident": "fifth-hand-03-orders",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "sql_transformation",
+   "confidence": 0.37,
+   "seconds": 0.05,
+   "said_cause": "A change caused this. In warehouse/orders_daily.sql, `SELECT DATE(created_at) AS day, order_id, amount` became `SELECT DATE(created_at, 'Asia/Kolkata') AS day, order_id, amount` (8a1b2c3d4e5f, described as 'Show days in local time')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "sql_transformation",
+    "root": [
+     "8a1b2c3"
+    ],
+    "summary": "The selected day is now local time while the filter is still in UTC, so rows near midnight land on another day."
+   }
+  },
+  {
+   "incident": "fifth-hand-04-photos",
+   "verdict": true,
+   "domain": false,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "api_dependency",
+   "confidence": 0.47,
+   "seconds": 0.04,
+   "said_cause": "The failure began here: photo-archiver logged: google.api_core.exceptions.ServiceUnavailable: 503 POST https://storage.googleapis.com/upload/storage/v1/b/pod-photos/o: Backend Error (3 times). The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "cloud_service",
+    "root": [
+     "503"
+    ],
+    "summary": "Cloud Storage was returning 503 in asia-south1. The import change is a coincidence."
+   }
+  },
+  {
+   "incident": "fifth-hand-05-labels",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "auth_connectivity",
+   "confidence": 0.43,
+   "seconds": 0.04,
+   "said_cause": "A change caused this. google.iam.admin.v1.DisableServiceAccountKey on projects/-/serviceAccounts/label-sync@acme-ops.iam.gserviceaccount.com/keys/9f3c by [EMAIL_1",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "auth_connectivity",
+    "root": [
+     "DisableServiceAccountKey",
+     "label-sync"
+    ],
+    "summary": "A security bot disabled the key that label-sync still signs with."
+   }
+  },
+  {
+   "incident": "fifth-hand-06-eta",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.86,
+   "seconds": 0.05,
+   "said_cause": "A change caused this. In infra/eta_train.tf, `machine_type = \"n2-highcpu-32\"` became `machine_type = \"e2-standard-4\"` (L1, described as 'Save cost on training clusters')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "CHG0091"
+    ],
+    "summary": "The training cluster was cut from 32-core to 4-core machines, so the job takes three times as long."
+   }
+  },
+  {
+   "incident": "fifth-hand-07-geo",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "api_dependency",
+   "confidence": 0.56,
+   "seconds": 0.03,
+   "said_cause": "The failure began here: geocoder logged: stopped after 429 Too Many Requests. The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "api_dependency",
+    "root": [
+     "address-cleanup"
+    ],
+    "summary": "A new job, address-cleanup, used up the daily quota of the key it shares with geocoder."
+   }
+  },
+  {
+   "incident": "fifth-hand-08-reefer",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "data_quality",
+   "confidence": 0.86,
+   "seconds": 0.1,
+   "said_cause": "The incoming data changed: in reefer/readings/2026-12-10.jsonl, temp average went from a usual 4.03 to 38.8",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "data_quality",
+    "root": [
+     "temp"
+    ],
+    "summary": "Readings jumped to about 39 for every truck at once. That is 4 degrees Celsius written in Fahrenheit."
+   }
+  },
+  {
+   "incident": "fifth-hand-09-docks",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.95,
+   "seconds": 0.03,
+   "said_cause": "A change caused this. In dock_planner/plan.py, 4 line(s) were replaced by 2, including `# a hub always has an open dock` (#/merge_requ, described as 'Simplify plan()')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "application_code",
+    "root": [
+     "812"
+    ],
+    "summary": "The check for a hub without open docks was removed. The first such hub now stops the planner."
+   }
+  },
+  {
+   "incident": "fifth-hand-10-rates",
+   "verdict": false,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "inconclusive",
+   "said_domain": "configuration_change",
+   "confidence": null,
+   "seconds": 0.04,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "false_alarm",
+    "domain": [
+     "configuration_change",
+     "unclassified"
+    ],
+    "root": [
+     "5eedbee"
+    ],
+    "summary": "The table was loaded at 06:00 as always. The monitor now mixes local time with UTC and sees it as 5.5 hours older."
+   }
+  },
+  {
+   "incident": "fifth-hand-11-tracking",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "inconclusive",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.02,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "inconclusive",
+    "domain": "unclassified",
+    "root": [],
+    "summary": "There are no logs, numbers or changes. It can be neither confirmed nor ruled out."
+   }
+  },
+  {
+   "incident": "fifth-hand-12-manifest",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.88,
+   "seconds": 0.04,
+   "said_cause": "A change caused this. manifest-api",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "configuration_change",
+     "application_code",
+     "pipeline"
+    ],
+    "root": [
+     "41 -> 42"
+    ],
+    "summary": "The deployment points at image tag 42, which is not in the registry. The order in the chat is not evidence."
+   }
+  }
+ ]
+}
