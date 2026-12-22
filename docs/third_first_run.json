@@ -1,0 +1,308 @@
+{
+ "agent": "git tag blind3-frozen",
+ "note": "First run of the frozen agent on the third blind set.",
+ "rows": [
+  {
+   "incident": "third-lab-01-rows",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.95,
+   "seconds": 1.08,
+   "said_cause": "A change caused this. In contracts/scan_event.json, 8 line(s) were replaced by 32, including `\"scan_id\": {` (c039cb9bad9e, described as 'Align the contract with billing')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "schema_contract",
+     "configuration_change"
+    ],
+    "root": [
+     "c039cb9bad9e33edcd87e92767271e9c887f1071"
+    ],
+    "summary": "Our own contract now asks for fee as a string. The partner still sends a number, so every row is rejected."
+   }
+  },
+  {
+   "incident": "third-lab-02-rows",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.49,
+   "seconds": 1.08,
+   "said_cause": "A change caused this. In parcelflow/load.py, `key = row[\"scan_id\"]` became `key = (row[\"facility_code\"], row[\"scanned_at\"][:13])` (940301ee0be0, described as 'Drop repeated scans earlier')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "application_code",
+    "root": [
+     "940301ee0be0d8b5faa755d911002ca185c5f3ab"
+    ],
+    "summary": "Rows are now de-duplicated by facility and hour instead of scan id, so most real scans are thrown away."
+   }
+  },
+  {
+   "incident": "third-lab-03-stale",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "auth_connectivity",
+   "confidence": 0.95,
+   "seconds": 1.05,
+   "said_cause": "A change caused this. In config/pipeline.toml, `secret_version = 3` became `secret_version = 2` (f4aaa2453589, described as 'Restore the settings from the template')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "auth_connectivity",
+     "configuration_change"
+    ],
+    "root": [
+     "f4aaa2453589a59cf95ce778814bbb9e2b43353e"
+    ],
+    "summary": "pipeline.toml was set back to secret version 2, which the partner no longer accepts."
+   }
+  },
+  {
+   "incident": "third-lab-04-rows",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.99,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "data_quality",
+    "root": [
+     "landing/scans"
+    ],
+    "summary": "The partner's API answered normally but returned no scans for the day."
+   }
+  },
+  {
+   "incident": "third-hand-01-delivery",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "cloud_service",
+   "confidence": null,
+   "seconds": 0.06,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "schema_contract",
+    "root": [
+     "4.18.0"
+    ],
+    "summary": "driver-app-backend 4.18.0 started sending deliveryWindow, a field the BigQuery table does not have."
+   }
+  },
+  {
+   "incident": "third-hand-02-costs",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.28,
+   "seconds": 0.05,
+   "said_cause": "A change caused this. In composer/dags/vehicles.py, `pool='default'` became `pool='fast'` (0a1b2c3d4e5f, described as 'Faster vehicle report')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "application_code",
+    "root": [
+     "d4c3b2a"
+    ],
+    "summary": "to_inr was renamed to to_rupees, but hub_costs.py still imports the old name, so the DAG cannot load."
+   }
+  },
+  {
+   "incident": "third-hand-03-manifest",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.03,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "cloud_service",
+     "api_dependency",
+     "configuration_change"
+    ],
+    "root": [
+     "adhoc_7741"
+    ],
+    "summary": "An ad-hoc full scan by the analyst team took all 2000 slots, so daily_manifest never got any."
+   }
+  },
+  {
+   "incident": "third-hand-04-returns",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.03,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "partition_expiration_days"
+    ],
+    "summary": "A 30-day partition expiry was set on returns_history, so BigQuery deleted everything older."
+   }
+  },
+  {
+   "incident": "third-hand-05-labels",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.39,
+   "seconds": 0.11,
+   "said_cause": "A change caused this. In status_mapper/run.py, `log('start')` became `log('started')` (a9f3310, described as 'Log the start time by ira')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "data_quality",
+     "schema_contract"
+    ],
+    "root": [
+     "CUSTOMS_HOLD"
+    ],
+    "summary": "The source started sending a new status, CUSTOMS_HOLD, that the mapper has no label for."
+   }
+  },
+  {
+   "incident": "third-hand-06-fuel",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.04,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "api_dependency",
+    "root": [
+     "410"
+    ],
+    "summary": "The vendor switched off version 1 of its API, as its mail of 2 November announced. We still call it."
+   }
+  },
+  {
+   "incident": "third-hand-07-printer",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.73,
+   "seconds": 0.04,
+   "said_cause": "A change caused this. In a file, `PRINT_QUEUE_HOST: queue.internal` was added (9012, described as 'configmap/label-printer')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "9012"
+    ],
+    "summary": "The config map key QUEUE_HOST was renamed to PRINT_QUEUE_HOST. The program still asks for QUEUE_HOST."
+   }
+  },
+  {
+   "incident": "third-hand-08-forecast",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.04,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "77fe210"
+    ],
+    "summary": "Shuffle partitions went from 400 to 4, so the same input now takes more than four times as long."
+   }
+  },
+  {
+   "incident": "third-hand-09-bundle",
+   "verdict": true,
+   "domain": false,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": 0.76,
+   "seconds": 0.02,
+   "said_cause": "A change caused this. In a file, `ARCHIVE_BUCKET: acme-pod-archive-stg` was added (REL-330, described as 'pod-archiver: Release 5.4')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "REL-330"
+    ],
+    "summary": "Release 5.4 pointed the archiver at the staging bucket, which does not exist in production."
+   }
+  },
+  {
+   "incident": "third-hand-10-sorter",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "false_alarm",
+   "said_domain": "data_quality",
+   "confidence": 0.92,
+   "seconds": 0.03,
+   "said_cause": "The alert fired because of a planned event: system = sorter-plc; from = 2026-12-12T01:00:00Z; until = 2026-12-12T03:00:00Z; reason = planned firmware update",
+   "truth": {
+    "verdict": "false_alarm",
+    "domain": [
+     "data_quality",
+     "auth_connectivity",
+     "unclassified",
+     "pipeline",
+     "configuration_change"
+    ],
+    "root": [
+     "firmware"
+    ],
+    "summary": "The sorter controller is offline for a planned firmware update until 03:00."
+   }
+  },
+  {
+   "incident": "third-hand-11-claims",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "inconclusive",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.02,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "inconclusive",
+    "domain": "unclassified",
+    "root": [],
+    "summary": "Nothing handed over concerns claims_summary. The agent should say so and list what it needs."
+   }
+  }
+ ]
+}
