@@ -1,0 +1,313 @@
+{
+ "agent": "git tag blind2-frozen",
+ "note": "First run of the frozen agent on the second blind set.",
+ "rows": [
+  {
+   "incident": "fresh-lab-01-revenue",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "data_quality",
+   "confidence": null,
+   "seconds": 1.03,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "data_quality",
+    "root": [
+     "ObjectOverwrite"
+    ],
+    "summary": "facilities.csv was overwritten with every site listed three times, so the join tripled most shipments."
+   }
+  },
+  {
+   "incident": "fresh-lab-02-revenue",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "data_quality",
+   "confidence": null,
+   "seconds": 1.03,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "sql_transformation",
+     "pipeline"
+    ],
+    "root": [
+     "aef7c2ab7f1ab22d9c281bb554c73c6e1c7c1497"
+    ],
+    "summary": "The model no longer clears the day before inserting, so the second run of 17 November doubled it."
+   }
+  },
+  {
+   "incident": "fresh-lab-03-stale",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.88,
+   "seconds": 1.04,
+   "said_cause": "A change caused this. In config/pipeline.toml, `max_file_kb = 256` became `max_file_kb = 0.5` (f63dbc326680, described as 'Tighten limits')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "f63dbc3266804b8fb6eeabed617f6f56f5506676"
+    ],
+    "summary": "max_file_kb went from 256 to 0.5, so the normal extract is refused."
+   }
+  },
+  {
+   "incident": "fresh-lab-04-stale",
+   "verdict": false,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "api_dependency",
+   "confidence": 0.57,
+   "seconds": 1.01,
+   "said_cause": "The failure began here: ingest_scans logged: partner_scan_api returned HTTP 503 for page=1 attempt=1 body={\"error\": \"service_unavailable\", \"detail\": \"backend temporarily unavailable\"} (4 times). The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "false_alarm",
+    "domain": "api_dependency",
+    "root": [
+     "503"
+    ],
+    "summary": "A short partner outage. The next run succeeded on its own and the dashboard is up to date."
+   }
+  },
+  {
+   "incident": "fresh-hand-01-invoices",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "auth_connectivity",
+   "confidence": 0.95,
+   "seconds": 0.06,
+   "said_cause": "A change caused this. REMOVE on projects/acme-data/datasets/finance by [EMAIL_2]",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "auth_connectivity",
+    "root": [
+     "SetIamPolicy"
+    ],
+    "summary": "An access review removed roles/bigquery.dataEditor from the loader's service account the evening before."
+   }
+  },
+  {
+   "incident": "fresh-hand-02-dbt",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.05,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "sql_transformation",
+     "schema_contract"
+    ],
+    "root": [
+     "5b0e7d1"
+    ],
+    "summary": "stg_parcels renamed picked_up_at to collected_at. fct_transit_time still selects the old name."
+   }
+  },
+  {
+   "incident": "fresh-hand-03-tracking",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.05,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "schema_contract",
+    "root": [
+     "version 7"
+    ],
+    "summary": "The producer registered a new schema version that turned scanned_at from long into string."
+   }
+  },
+  {
+   "incident": "fresh-hand-04-features",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.31,
+   "seconds": 0.04,
+   "said_cause": "A change caused this. In route_features/geo.py, `def km(a, b):` became `def distance_km(a, b):` (0be77d2, described as 'Rename a helper by lena')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "api_dependency",
+     "application_code"
+    ],
+    "root": [
+     "c41f0aa"
+    ],
+    "summary": "pandas went from 1.5.3 to 2.2.3, which removed DataFrame.append. build.py still calls it."
+   }
+  },
+  {
+   "incident": "fresh-hand-05-ledger",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": 0.56,
+   "seconds": 0.05,
+   "said_cause": "The failure began here: billing-sync logged: org.postgresql.util.PSQLException: The connection attempt failed. java.net.SocketTimeoutException: connect timed out (10.20.0.5:5432) (3 times). The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "auth_connectivity",
+     "configuration_change"
+    ],
+    "root": [
+     "f10c9b3"
+    ],
+    "summary": "The firewall rule that let Dataflow workers reach the database on port 5432 was removed as unused."
+   }
+  },
+  {
+   "incident": "fresh-hand-06-broker",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": null,
+   "seconds": 0.05,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "configuration_change",
+    "root": [
+     "CHG-301"
+    ],
+    "summary": "Retention for the scans topic went from 72 to 336 hours, so the disk grew each day until it was full."
+   }
+  },
+  {
+   "incident": "fresh-hand-07-backlog",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "false_alarm",
+   "said_domain": "data_quality",
+   "confidence": 0.95,
+   "seconds": 0.04,
+   "said_cause": "The alert fired because of a planned event: | 2026-12-09 | performance | Planned load test on orders-sub from 11:00 to 14:00 UTC. A large backlog is expected. |",
+   "truth": {
+    "verdict": "false_alarm",
+    "domain": [
+     "data_quality",
+     "pipeline",
+     "unclassified"
+    ],
+    "root": [
+     "load test"
+    ],
+    "summary": "The backlog comes from a load test announced in the change calendar. Workers kept running."
+   }
+  },
+  {
+   "incident": "fresh-hand-08-invoices",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "data_quality",
+   "confidence": 0.88,
+   "seconds": 0.08,
+   "said_cause": "The incoming data changed: in drops/invoices_2026-12-09.csv, amount average went from a usual 5,450 to 3,705",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "data_quality",
+    "root": [
+     "currency"
+    ],
+    "summary": "A third of the rows on 9 December are in USD instead of INR. The totals add the two together."
+   }
+  },
+  {
+   "incident": "fresh-hand-09-customs",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "pipeline",
+   "confidence": 0.55,
+   "seconds": 0.05,
+   "said_cause": "The failure began here: wait_for_manifest logged: taskinstance.py:1824} ERROR - dag=customs_report task=wait_for_manifest Task failed with exception airflow.exceptions.AirflowSensorTimeout: Sensor has timed out; run duration of 3600 seconds exceeds the specified timeout. The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "pipeline",
+     "configuration_change"
+    ],
+    "root": [
+     "118"
+    ],
+    "summary": "manifest_export moved from 01:00 to 05:00, so the file customs_report waits for at 02:00 is no longer there."
+   }
+  },
+  {
+   "incident": "fresh-hand-10-page",
+   "verdict": false,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "inconclusive",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.01,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "cloud_service",
+     "api_dependency"
+    ],
+    "root": [
+     "quota"
+    ],
+    "summary": "The project had too little CPU quota left in asia-south1 to create the cluster. What used it up is not in the evidence."
+   }
+  },
+  {
+   "incident": "fresh-hand-11-hub",
+   "verdict": false,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.05,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "false_alarm",
+    "domain": "auth_connectivity",
+    "root": [
+     "RotatePassword"
+    ],
+    "summary": "hub_events was loaded as usual at 01:07. The probe's password had been rotated, so it could not look."
+   }
+  }
+ ]
+}
