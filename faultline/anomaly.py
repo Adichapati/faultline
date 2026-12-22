@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from .evidence import STAMP, pick, resolve
+from .evidence import STAMP, parse_time, pick, resolve
 
 GRACE = timedelta(hours=1)  # monitors often fire a little before the last related line is written
 FAILURE = re.compile(r"\b(?:fail\w*|error\w*|exception|denied|refused|time[ds]?[ -]?out|unavailable|reject\w*|rate.?limit\w*|"
@@ -13,7 +13,7 @@ FAILURE = re.compile(r"\b(?:fail\w*|error\w*|exception|denied|refused|time[ds]?[
                      r"unauthori[sz]ed|forbidden|skipp\w*|stale|corrupt\w*|mismatch|missing|HTTP [45]\d\d|dropp\w*|late|lag\w*|"
                      r"degraded|unhealthy|crash\w*|evict\w*|expired)\b", re.I)
 SUCCESS = re.compile(r"\b(?:succe\w+|complet\w+|finished|done|processed|loaded|published|recovered|healthy|accepting|passed|"
-                     r"wrote|built|ok|200)\b", re.I)
+                     r"wrote|built|ok|200|flushed|inserted|merged|created|committed|acked|exported|saved|stored|refreshed|rolled)\b", re.I)
 ALERT_ECHO = re.compile(r"\balert (?:fired|triggered|raised|sent)\b", re.I)
 RATE = re.compile(r"rate|ratio|share|pct|percent|fraction", re.I)
 
@@ -60,7 +60,7 @@ def read_signal(store):
     """The alert to investigate: the one the folder singles out, otherwise the latest."""
     alerts = store.of("alert")
     if not alerts:
-        return None
+        return page_signal(store) or failure_signal(store)
 
     def rank(r):
         name = r.source.rpartition("/")[2].lower()
@@ -78,6 +78,34 @@ def read_signal(store):
         observed=number(get("observed", "value", "current", "actual", "current_value", "observed_value")),
         threshold=number(get("threshold", "limit", "expected", "threshold_value")))
     return signal
+
+
+def page_signal(store):
+    """With no alert record, a page that says when a problem was noticed can stand in for it."""
+    found = []
+    for r in store.of("doc", "ticket"):
+        fields = {m[1].strip().lower().replace(" ", "_"): m[2].strip(" *`") for m in
+                  re.finditer(r"^[\s*#>-]*([A-Za-z][A-Za-z _-]{2,24}?)\s*\**\s*:\s*\**\s*(\S.*)$", r.text, re.M)}
+        times = [parse_time(v) for k, v in fields.items() if re.search(r"fired|detected|noticed|started|opened|reported|time|date|when", k)]
+        times = [t for t in times if t]
+        if times and not {"root_cause", "resolution", "resolved"} & set(fields):
+            found.append((max(times), r, fields))
+    if not found:
+        return None
+    when, r, fields = max(found, key=lambda f: f[0])
+    title = next((l.strip("# ").strip() for l in r.text.splitlines() if l.strip("# ").strip()), "")
+    story = re.sub(r"```.*?(?:```|\Z)", " ", r.text, flags=re.S)
+    return Signal(time=when, text=re.sub(r"\s+", " ", story).strip(), rule=title[:120], record=r, severity=fields.get("severity") or fields.get("priority"),
+                  entity=fields.get("service") or fields.get("table") or fields.get("component") or fields.get("job"))
+
+
+def failure_signal(store):
+    """With no alert and no page either, start from the last failure that was logged."""
+    failures = [r for r in store.of("log") if r.time and r.level == "ERROR"]
+    if not failures:
+        return None
+    r = failures[-1]
+    return Signal(time=r.time, text=clean_message(r), rule="last logged failure (no alert was handed over)", entity=r.component, record=r)
 
 
 def template(text):
@@ -191,6 +219,23 @@ class Finder:
                                    healthy_until=records[-1].time, exact_time=False))
         return out
 
+    def repeats(self, groups):
+        """Work that normally finishes once a period and this time finished again."""
+        out = {}
+        if not self.daily:
+            return []
+        for (component, _), records in groups.items():
+            per = Counter(self.bucket(r.time) for r in records)
+            current = self.bucket(records[-1].time)
+            usual = [n for b, n in per.items() if b != current]
+            if component and component not in out and SUCCESS.search(records[0].text) and not self.abnormal(records[0]) and self.now and \
+                    len(usual) >= 4 and set(usual) == {1} and per[current] > 1 and self.now - records[-1].time < timedelta(days=1):
+                here = [r for r in records if self.bucket(r.time) == current]
+                out[component] = Anomaly("repeat", here[1].time, component, f"{component} ran {len(here)} times in this period; it usually runs once",
+                                         here[1].text, 1.0, [(r.source, r.locator, clean_message(r)[:60]) for r in here[:2]],
+                                         healthy_until=here[0].time, before=1, after=len(here), count=len(here), last=here[-1].time)
+        return list(out.values())
+
     # ---- numbers
 
     def measure(self, series):
@@ -205,7 +250,7 @@ class Finder:
         first_bad = len(points) - 1
         # Walk back to the first bad point, always leaving three points of history to compare with.
         while first_bad > 3 and odd(points[first_bad - 1].value, [p.value for p in points[: first_bad - 1]]) and \
-                close(points[first_bad - 1].value, current.value) and not usual_for_weekday(points, first_bad - 1):
+                (close(points[first_bad - 1].value, current.value) or climbing(points, first_bad)) and not usual_for_weekday(points, first_bad - 1):
             first_bad -= 1
         base = [p.value for p in points[:first_bad]]
         seasonal = usual_for_weekday(points[:first_bad] + [current], first_bad)
@@ -232,8 +277,9 @@ class Finder:
                 continue
             name = f"{series.entity} {series.metric}".strip()
             exact = m["first_bad"].locator[:4] not in ("sql:", "stat")
+            since = "" if m["first_bad"] is m["current"] else f", moving since {m['first_bad'].time:%Y-%m-%d %H:%M}Z"
             event = Anomaly("metric", m["first_bad"].time, series.entity,
-                            f"{name} changed from a usual {fmt(m['usual'])} to {fmt(m['current'].value)}", name, 2.0,
+                            f"{name} changed from a usual {fmt(m['usual'])} to {fmt(m['current'].value)}{since}", name, 2.0,
                             [(m["current"].source, m["current"].locator, None), (m["last_good"].source, m["last_good"].locator, None)],
                             healthy_until=m["last_good"].time, exact_time=exact, before=m["usual"], after=m["current"].value,
                             last=m["current"].time)
@@ -294,6 +340,13 @@ def usual_for_weekday(points, i):
     return alike[-1] if alike and len(alike) >= len(same) / 2 else None
 
 
+def climbing(points, i):
+    """The point before i lies between its own past and the later values, so the move was already under way."""
+    before, now, last = points[i - 1].value, points[i].value, points[-1].value
+    past = statistics.median(p.value for p in points[: i - 1])
+    return past < before <= now <= last or past > before >= now >= last
+
+
 def close(a, b, tolerance=0.25):
     return abs(a - b) <= tolerance * max(abs(a), abs(b), 1e-9)
 
@@ -306,10 +359,14 @@ def clean_message(record):
     """The message without its timestamp, level and component; the last line of a traceback if there is one."""
     lines = record.text.split("\n")
     tail = lines[-1].strip() if "Traceback" in record.text and len(lines) > 1 else None
-    head = STAMP.sub("", lines[0])
+    if not tail:  # Java style: the exception follows the message, and "Caused by" is nearer the cause
+        thrown = [l.strip() for l in lines[1:] if re.match(r"\s*(?:Caused by: )?[\w.$]*(?:Exception|Error|Failure|Throwable)\b", l)]
+        tail = thrown[-1] if thrown else None
+    head = re.sub(r"\{[\w.]+:\d+\}", "", STAMP.sub("", lines[0]))
+    head = re.sub(r"^[\s\[\](){}|:,-]+", "", head)
     if record.component:
-        head = re.sub(r"^[\W_]*(?:[A-Z]+\s+)?[\[({]?" + re.escape(record.component) + r"[\])}]?", "", head.strip(), count=1)
-    head = re.sub(r"^\W*(?:\[?\b(?:DEBUG|INFO|WARN(?:ING)?|ERROR|CRITICAL|FATAL)\b\]?)?\W*(?:\[?run=[^\]\s]*\]?)?\s*", "", head)
+        head = re.sub(r"^[\W_]*(?:[A-Z]+\s+)?(?:\[[\w.-]+-\d+\]\s*)?[\[({]?(?:\w+\.)*" + re.escape(record.component) + r"[\])}]?", "", head.strip(), count=1)
+    head = re.sub(r"^\W*(?:\[?\b(?:DEBUG|INFO|WARN(?:ING)?|ERROR|CRITICAL|FATAL|(?<=\[)(?:info|warn|error)\s*(?=\]))\b\s*\]?)?\W*(?:\[?run=[^\]\s]*\]?)?\s*", "", head)
     head = re.split(r" (?:timestamp|severity|time|level|resource\.type)=", head)[0].strip(" -:|")
     return (f"{head[:120]}: {tail}" if tail else head)[:220]
 
@@ -328,7 +385,7 @@ def find_anomalies(store, signal):
     if finder.now is None:
         return []
     logs, buckets, groups = finder.log_events()
-    found = logs + finder.bursts(buckets, groups) + finder.number_events() + finder.shape_events()
+    found = logs + finder.bursts(buckets, groups) + finder.repeats(groups) + finder.number_events() + finder.shape_events()
     start = min((a.time for a in found), default=signal.time)
     found += finder.other_alerts(start)
     return sorted(found, key=lambda a: (a.time, -a.strength, a.summary))

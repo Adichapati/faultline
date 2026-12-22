@@ -8,7 +8,7 @@ from faultline.evidence import load
 from tests.helpers import FolderCase
 
 
-class BlameTest(FolderCase):
+class Bench(FolderCase):
     def history(self, failure, days=6, component="loader"):
         lines = []
         for d in range(1, days):
@@ -26,6 +26,8 @@ class BlameTest(FolderCase):
         self.report = investigate(self.root)[0]
         return self.report["root_cause"] or {}
 
+
+class BlameTest(Bench):
     def test_a_reworded_message_is_not_blamed_for_an_outside_failure(self):
         self.history("warehouse returned: storage quota exceeded for project")
         self.put("commits.json", [self.change("aaa1111", "loader/main.py", "    log('rows stored', n)", "    log('rows saved', n)")])
@@ -128,3 +130,86 @@ class BlameTest(FolderCase):
         first = json.loads((out / "incident" / "diagnosis.json").read_text("utf-8"))
         self.assertEqual(first["verdict"]["decision"], "inconclusive")
         self.assertIn("IndexError", first["missing_evidence"][0])
+
+
+class TellTaleTest(Bench):
+    """Causes that are not simply 'the last change before the failure'."""
+
+    def test_a_slow_climb_starts_where_it_starts(self):
+        rows = [f"2026-10-{d:02d}T00:00:00Z,store-1,memory_used_percent,{v}" for d, v in enumerate([40, 41, 40, 42, 41, 40, 52, 66, 81, 96], 1)]
+        self.put("m.csv", "time,host,metric,value\n" + "\n".join(rows) + "\n")
+        self.put("store-1/server.log", "\n".join(f"2026-10-{d:02d}T00:01:00Z INFO snapshot finished" for d in range(1, 11))
+                 + "\n2026-10-10T09:00:00Z ERROR process killed: out of memory\n")
+        self.put("signal.json", {"alert": "store-1 is down", "host": "store-1", "fired_at": "2026-10-10T09:01:00Z"})
+        self.put("commits.json", [self.change("aaa0010", "store-1/cache.yaml", "memory_ttl_hours: 1", "memory_ttl_hours: 900", when="2026-10-06T12:00:00Z"),
+                                  self.change("bbb0011", "store-1/notes.yaml", "owner: a", "owner: b", when="2026-10-09T12:00:00Z")])
+        self.assertEqual(self.cause()["ref"], "aaa0010")
+
+    def test_a_library_upgrade_is_blamed_for_a_failure_inside_that_library(self):
+        self.history('crashed\nTraceback (most recent call last):\n  File "/srv/loader/main.py", line 9, in go\n    x = arrowlib.open_table(p)\n'
+                     '  File "/usr/lib/python3/site-packages/arrowlib/api.py", line 70, in __getattr__\n    raise AttributeError(name)\nAttributeError: open_table')
+        self.put("commits.json", [self.change("aaa0020", "loader/requirements.txt", "arrowlib==4.1.0", "arrowlib==5.0.0"),
+                                  self.change("bbb0021", "loader/names.py", "def km(a):", "def distance(a):")])
+        self.assertEqual(self.cause()["ref"], "aaa0020")
+
+    def test_a_shared_network_setting_links_a_change_to_the_job(self):
+        self.history("could not connect: connection timed out (10.9.0.4:6379)")
+        self.put("infra/loader.yaml", "name: loader\nnetwork: blue-net\ncache: 10.9.0.4:6379\n")
+        self.put("infra/rules.yaml", "rules: []\n")
+        self.put("commits.json", [{"commit": "aaa0030", "timestamp": "2026-10-05T12:00:00Z", "message": "Tidy", "files": ["infra/firewall.yaml"],
+                                   "diff": "--- a/infra/firewall.yaml\n+++ b/infra/firewall.yaml\n@@ -1,3 +0,0 @@\n-network: blue-net\n-allow_ports: 6379\n-from: jobs"},
+                                  self.change("bbb0031", "site/page.html", "<p>a</p>", "<p>b</p>")])
+        self.assertEqual(self.cause()["ref"], "aaa0030")
+
+    def test_a_moved_upstream_schedule_is_blamed_for_a_wait_that_times_out(self):
+        self.history("sensor timed out waiting for /drop/prices", component="wait_prices")
+        self.put("flows/prices.yaml", "pipeline: price_feed\nschedule: '0 9 * * *'\ntasks:\n  put_prices:\n    writes: /drop/prices\n")
+        self.put("flows/report.yaml", "pipeline: report\nschedule: '0 4 * * *'\ntasks:\n  wait_prices:\n    reads: /drop/prices\n")
+        self.put("commits.json", [self.change("aaa0040", "flows/prices.yaml", "schedule: '0 1 * * *'", "schedule: '0 9 * * *'", hunk="@@ -2 +2 @@"),
+                                  self.change("bbb0041", "site/page.html", "<p>a</p>", "<p>b</p>")])
+        self.assertEqual(self.cause()["ref"], "aaa0040")
+
+    def test_a_second_run_wakes_an_older_change_that_allowed_duplicates(self):
+        lines = []
+        for d in range(1, 11):
+            for hour in ("04", "07") if d == 10 else ("04",):
+                lines += [f"2026-10-{d:02d}T{hour}:00:01Z INFO loader - started", f"2026-10-{d:02d}T{hour}:00:09Z INFO loader - finished table=sales"]
+        self.put("app.log", "\n".join(lines) + "\n")
+        rows = [f"2026-10-{d:02d}T08:00:00Z,sales,duplicate_rate,{0.5 if d == 10 else 0}\n2026-10-{d:02d}T08:00:00Z,sales,row_count,{800 if d == 10 else 400 + d}" for d in range(1, 11)]
+        self.put("m.csv", "time,table,metric,value\n" + "\n".join(rows) + "\n")
+        self.put("jobs.yaml", "jobs:\n  loader:\n    writes: sales\n    sql: loader/sales.sql\n")
+        self.put("signal.json", {"alert": "sales too high", "table": "sales", "metric": "row_count", "observed": 800, "threshold": 600, "fired_at": "2026-10-10T08:05:00Z"})
+        self.put("commits.json", [{"commit": "aaa0050", "timestamp": "2026-10-06T12:00:00Z", "message": "Tidy", "files": ["loader/sales.sql"],
+                                   "diff": "--- a/loader/sales.sql\n+++ b/loader/sales.sql\n@@ -1 +0,0 @@\n-DELETE FROM sales WHERE day = :day;"}])
+        self.assertEqual(self.cause()["ref"], "aaa0050")
+
+    def test_a_new_kind_of_value_in_the_data_is_named(self):
+        for d in range(1, 8):
+            rows = [{"id": f"i{d}{i:03d}", "unit": "lb" if d == 7 and i % 4 == 0 else "kg", "weight": 50 + (i * 7 + d) % 9} for i in range(60)]
+            self.put(f"inbox/2026-10-{d:02d}.jsonl", "".join(json.dumps(r) + "\n" for r in rows))
+        self.put("signal.json", {"alert": "weights look wrong", "fired_at": "2026-10-08T01:00:00Z"})
+        self.assertIn("unit share where lb", self.cause()["statement"])
+
+
+class FalseAlarmTest(Bench):
+    def test_a_broken_monitor_is_not_a_broken_table(self):
+        log = [f"2026-10-{d:02d}T01:07:00Z INFO loader finished table=sales rows=40{d}" for d in range(1, 9)]
+        self.put("loader.log", "\n".join(log) + "\n")
+        probe = [f"2026-10-{d:02d}T02:00:00Z INFO checker sales age ok" for d in range(1, 8)] + [
+            "2026-10-08T02:00:00Z ERROR checker cannot read sales: login failed for role sales_reader"]
+        self.put("checker.log", "\n".join(probe) + "\n")
+        self.put("jobs.yaml", "jobs:\n  - name: loader\n    writes: sales\n  - name: checker\n    reads: sales\n")
+        self.put("audit.json", [{"timestamp": "2026-10-07T20:00:00Z", "actor": "dba", "action": "DisableRole", "resource": "sales_reader"}])
+        self.put("signal.json", {"alert": "sales is stale", "table": "sales", "fired_at": "2026-10-08T02:00:01Z"})
+        self.assertEqual(self.cause().get("ref"), "DisableRole")
+        self.assertEqual(self.report["verdict"]["decision"], "false_alarm")
+
+    def test_a_failure_that_healed_before_anyone_acted(self):
+        self.history("api returned HTTP 502 bad gateway")
+        with open(self.root / "app.log", "a", encoding="utf-8") as fh:
+            fh.write("2026-10-06T05:30:09Z INFO loader - task succeeded rows=506\n")
+        rows = [f"2026-10-{d:02d}T04:10:00Z,loader,hours_since_success,{24 if d == 6 else 0.1}" for d in range(1, 7)] + ["2026-10-06T05:31:00Z,loader,hours_since_success,0.1"]
+        self.put("m.csv", "time,component,metric,value\n" + "\n".join(rows) + "\n")
+        self.put("signal.json", {"alert": "loader is late", "component": "loader", "metric": "hours_since_success", "observed": 24, "threshold": 20, "fired_at": "2026-10-06T04:10:00Z"})
+        self.cause()
+        self.assertEqual((self.report["verdict"]["decision"], self.report["verdict"]["kind"]), ("false_alarm", "transient"))

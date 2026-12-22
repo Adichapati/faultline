@@ -70,7 +70,7 @@ def investigate(folder, model=None):
     finder = Finder(store, signal)
     step = book.call("search_logs", "Find failure messages near the signal that are not part of the usual background.", until=iso(finder.until))
     logs, buckets, groups = finder.log_events() if finder.now else ([], [], {})
-    bursts = finder.bursts(buckets, groups) if finder.now else []
+    bursts = finder.bursts(buckets, groups) + finder.repeats(groups) if finder.now else []
     for a in logs + bursts:
         book.cite(a.cites)
     step["result"] = f"{len(logs)} new failure message(s), {len(bursts)} change(s) in message volume, over {len(buckets)} period(s)"
@@ -219,7 +219,7 @@ def choose_root(ranked, verdict):
     """The best candidate if it clears the bar; otherwise None, and the report says so."""
     if verdict["kind"] == "rule":
         return verdict["rule"]
-    if verdict["decision"] != "real_incident" and verdict["kind"] != "transient":
+    if verdict["decision"] != "real_incident" and verdict["kind"] not in ("transient", "monitor"):
         return None
     best = ranked[0] if ranked else None
     if verdict["kind"] == "transient":
@@ -245,6 +245,8 @@ def describe_root(case, root, ranked, verdict, gaps, book):
                  "condition": f"The failure began here: {root.title}"}[root.kind]
     if verdict["kind"] == "rule":
         statement = f"The alert rule changed, not the data. {change}"
+    if verdict["kind"] == "monitor":
+        statement = f"The alert is about the check, not the data. {statement}"
     if root.kind == "condition":
         statement += ". The evidence shows what failed, but not what caused it"
     return {"statement": statement, "ref": root.ref, "type": root.kind, "time": iso(root.time), "confidence": value, "level": level,
@@ -330,8 +332,11 @@ def causal_chain(case, root, verdict, book):
         return chain
 
     # Where the trouble enters, in the order it was seen.
-    here = [a for a in case.anomalies if case.at_origin(a) and a.kind != "alert" and a is not root.anomaly]
-    order = {"burst": 0, "shape": 1, "warning": 2, "error": 3, "metric": 4, "missing": 9}
+    here = [a for a in case.anomalies if a.kind != "alert" and a is not root.anomaly and (
+        case.at_origin(a) or a.kind == "repeat" and case.at_origin_or_feeds(a))]
+    again = [a for a in here if a.kind == "repeat"]
+    here = [a for a in here if a.kind != "repeat"] + ([again[-1]] if again and any("duplicate" in a.summary for a in here) else [])
+    order = {"repeat": 0, "burst": 0, "shape": 1, "warning": 2, "error": 3, "metric": 4, "missing": 9}
     entered = [a for a in here if a.kind != "missing" and not (a.kind == "error" and "raceback" in clean_message_of(a))]
     entered.sort(key=lambda a: (order[a.kind], a.time))
     for a in entered[:3]:

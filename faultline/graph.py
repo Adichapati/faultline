@@ -4,12 +4,15 @@ from collections import deque
 
 UP = {"depends_on", "dependson", "upstream", "upstreams", "inputs", "input", "reads", "reads_from", "read_from", "source",
       "sources", "requires", "needs", "parents", "consumes", "source_table", "source_tables", "source_topic", "sql", "query_file",
-      "contract", "schema_file", "script", "model", "file", "dependencies", "depends", "after", "subscription", "topic"}
+      "contract", "schema_file", "script", "model", "file", "dependencies", "depends", "after", "subscription", "topic", "topics"}
 DOWN = {"outputs", "output", "writes", "writes_to", "write_to", "target", "targets", "destination", "destinations", "sink",
-        "downstream", "downstreams", "consumers", "produces", "publishes", "publishes_to", "triggers", "children",
+        "downstream", "downstreams", "output_table", "sink_table", "consumers", "produces", "publishes", "publishes_to", "triggers", "children",
         "target_table", "destination_table", "consumed_by", "feeds"}
 MAPS = {"dependencies": "up", "depends_on": "up", "upstream": "up", "lineage": "up", "downstream": "down", "consumers": "down"}
-NAMES = ("id", "name", "task_id", "job", "job_name", "service", "table", "component", "node", "dag_id", "entity", "target", "rule")
+NAMES = ("id", "name", "task_id", "job", "job_name", "service", "table", "component", "node", "dag_id", "dag", "pipeline", "workflow",
+         "entity", "target", "rule")
+WHOLE = ("name", "dag", "dag_id", "pipeline", "workflow", "job", "job_name")
+PARTS = {"tasks", "steps", "jobs", "stages", "models", "nodes", "activities"}
 SQL_WRITE = re.compile(r"\b(?:INSERT\s+(?:OVERWRITE\s+)?(?:INTO\s+)?(?:TABLE\s+)?|MERGE\s+INTO\s+|"
                        r"CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(?:TABLE|VIEW|MATERIALIZED\s+VIEW)\s+"
                        r"(?:IF\s+NOT\s+EXISTS\s+)?)[`\"]?([\w.$-]+)", re.I)
@@ -83,7 +86,9 @@ class Graph:
         """Nodes that the text mentions as whole words."""
         found = set()
         for node in self.nodes | set(self.sections.values()):
-            if node and node.lower() in text.lower() and re.search(r"(?<![\w-])" + re.escape(node) + r"(?![\w-])", text, re.I):
+            # "orders" is not "orders-old", but a dotted name such as "a.b.c" is still itself in "a.b.c-value".
+            end = r"(?!\w)" if re.search(r"\w[./]\w", node or "") else r"(?![\w-])"
+            if node and node.lower() in text.lower() and re.search(r"(?<![\w-])" + re.escape(node) + end, text, re.I):
                 found.add(node)
         return found
 
@@ -117,6 +122,8 @@ def build_graph(store):
         owner = next((leaves[n][0].fields["value"] for n in NAMES if n in leaves and NODE.match(str(leaves[n][0].fields["value"]))),
                      None) or re.sub(r"\[\d+\]", "", parent.rpartition(".")[2])
         g.sections[(source, parent)] = owner
+        if leaves.keys() & {"topic", "topics", "subscription", "source"} and "table" in leaves and owner != str(leaves["table"][0].fields["value"]):
+            g.edge(owner, as_node(leaves["table"][0].fields["value"]), leaves["table"][0])
         froms = [r for k in ("from", "upstream", "source", "parent") for r in leaves.get(k, [])]
         tos = [r for k in ("to", "downstream", "target", "child", "destination") for r in leaves.get(k, [])]
         named = any(n in leaves for n in NAMES if n != "target")
@@ -136,6 +143,13 @@ def build_graph(store):
                         g.edge(as_node(value), owner, r)
                     elif leaf in DOWN:
                         g.edge(owner, as_node(value), r)
+    for (source, parent), owner in list(g.sections.items()):
+        # A file that names one pipeline and lists its tasks: changing the pipeline changes the tasks.
+        above, _, _ = re.sub(r"\[\d+\]", "", parent).rpartition(".")
+        top = sections.get((source, ""), {})
+        whole = next((top[n][0] for n in WHOLE if n in top), None)
+        if above in PARTS and whole is not None:
+            g.edge(whole.fields["value"], owner, whole)
     for r in store.of("code"):
         _code_edges(g, store, r, {short(store, f): f for f in files})
     for d in store.datasets:

@@ -11,6 +11,7 @@ import os
 import re
 import sqlite3
 import statistics
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -90,7 +91,9 @@ class Store:
 ISO = r"\d{4}[-/]\d{2}[-/]\d{2}(?:T|,? )\d{2}:\d{2}(?::\d{2}(?:[.,]\d{1,9})?)?\s?(?:Z\b|UTC\b|[+-]\d{2}:?\d{2}\b)?"
 CLF = r"\d{2}/[A-Z][a-z]{2}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4}"
 SYSLOG = r"[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2}"
-STAMP = re.compile(f"({ISO})|({CLF})|({SYSLOG})")
+GITLOG = r"[A-Z][a-z]{2} [A-Z][a-z]{2} +\d{1,2} \d{2}:\d{2}:\d{2} \d{4} [+-]\d{4}"
+MAIL = r"\d{1,2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}"
+STAMP = re.compile(f"({ISO})|({CLF})|({GITLOG})|({MAIL})|({SYSLOG})")
 TIME_KEYS = ("timestamp", "time", "fired_at", "triggered_at", "detected_at", "starts_at", "startsat", "event_time",
              "eventtime", "occurred_at", "created_at", "date", "datetime", "ts", "@timestamp", "committed_at", "author_date",
              "commit_date", "deployed_at", "changed_at", "started_at", "start_time", "receivetimestamp", "opened",
@@ -120,23 +123,42 @@ def parse_time(value, year=None):
             stamp = datetime.fromisoformat(clean.strip())
         elif match[2]:
             stamp = datetime.strptime(match[2], "%d/%b/%Y:%H:%M:%S %z")
+        elif match[3]:
+            stamp = datetime.strptime(match[3], "%a %b %d %H:%M:%S %Y %z")
+        elif match[4]:
+            stamp = datetime.strptime(match[4], "%d %b %Y %H:%M:%S %z")
         else:
-            stamp = datetime.strptime(f"{year or datetime.now().year} {match[3]}", "%Y %b %d %H:%M:%S")
+            stamp = datetime.strptime(f"{year or datetime.now().year} {match[5]}", "%Y %b %d %H:%M:%S")
     except ValueError:
         return None
     return stamp.astimezone(timezone.utc) if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
 
 
+def time_of(flat):
+    """The time an entry gives for itself: a usual key first, then any key that reads like one."""
+    found = pick(flat, TIME_KEYS)
+    if found is not None and parse_time(found):
+        return found
+    for key, value in sorted(flat.items(), key=lambda kv: kv[0].count(".")):
+        if re.search(r"(?:_at|At|_on|time|Time|_ts|date|Date|stamp)$", key.split(".")[-1]) and parse_time(value):
+            return value
+    return None
+
+
 # ---------------------------------------------------------------- recognising objects
 
-COMPONENT_KEYS = ("component", "service", "service_name", "servicename", "logger", "task", "task_id", "job", "job_name",
-                  "job_id", "dag", "dag_id", "pipeline", "source", "module", "app", "container_name", "pod", "resource_type",
-                  "entity", "table", "resource", "resource_name", "host", "system")
+COMPONENT_KEYS = ("component", "service", "service_name", "servicename", "function_name", "logger", "task", "task_id", "job",
+                  "job_name", "job_id", "cluster_name", "subscription", "subscription_id", "topic", "topic_id", "dag", "dag_id", "pipeline", "source", "module", "app", "container_name", "pod", "resource_type",
+                  "entity", "table", "resource", "resource_name", "host", "hostname", "instance",
+                  "node", "application", "process", "system")
 MESSAGE_KEYS = ("message", "msg", "textpayload", "log", "summary", "description", "title", "error", "event", "detail", "text")
 ACTION_KEYS = ("action", "methodname", "method", "operation", "event_type", "eventname", "verb", "change_type", "activity")
 CHANGE_VERB = re.compile(r"\b(creat|updat|delet|set|patch|rotat|revok|disabl|enabl|deploy|releas|rollback|roll|upgrad|"
                          r"modif|chang|alter|drop|grant|remov|add|attach|detach|scal|resiz|migrat|renam|replac|insert|"
-                         r"restart|expir|appl|edit|merg|push|bump|switch)\w*", re.I)
+                         r"restart|expir|appl|edit|merg|push|bump|switch|regist|overwrit|writ|upload|install|reset|truncat|purg|promot|"
+                         r"overrid|clos|clear|import|publish|provision|suspend|paus|resum|schedul|rebuil|resync|shrink|expand)\w*", re.I)
+READ_VERB = re.compile(r"\b(?:get|list|read|view|query|select|login|logon|describe|head|fetch|download|search|access|"
+                       r"authenticat|test|check|poll)\w*", re.I)
 HINTS = [("ticket", r"past|prior|previous|histor|ticket|postmortem|post_mortem|known_issue|rca|inc-?\d+"),
          ("alert", r"alert|signal|alarm|trigger|page"),
          ("change", r"change|deploy|release|commit|audit|rollout|migration"),
@@ -187,9 +209,10 @@ def pick(flat, names):
 
 def classify(flat, hint):
     keys = {re.sub(r"[-\s]", "_", k.split(".")[-1].lower()) for k in flat}
-    time = pick(flat, TIME_KEYS)
+    time = time_of(flat)
     action = pick(flat, ACTION_KEYS)
-    changes = action and CHANGE_VERB.search(words(action))
+    changes = action and CHANGE_VERB.search(words(action)) and not READ_VERB.match(words(action))
+    named = pick(flat, ("actor", "principalemail", "resource", "resource_name", "resourcename", "target", "object", "by", "user"))
     if keys & {"sha", "commit", "commit_id", "commit_sha", "commit_hash", "diff", "patch", "files_changed", "changed_files"}:
         return "change"
     if keys & {"root_cause", "rca", "resolution", "postmortem", "resolved_at", "lessons"} or hint == "ticket":
@@ -198,9 +221,9 @@ def classify(flat, hint):
         return "metric"
     if keys & {"threshold", "alert", "alert_id", "alert_name", "alertname", "rule", "condition", "policy_name"} or hint == "alert":
         return "alert"
-    if changes and time:
+    if changes and time and (named or hint == "change"):
         return "change"
-    if hint == "change" and time and not (action and not changes):
+    if hint == "change" and time and not (action and READ_VERB.match(words(action))):
         return "change"
     if keys & {"message", "msg", "textpayload", "jsonpayload", "protopayload", "level", "severity", "log_level"} or (
             hint == "log" and time and pick(flat, MESSAGE_KEYS)):
@@ -217,10 +240,15 @@ def describe(flat):
 
 def change_title(flat):
     """What was done, to what, by whom, using whichever of these the entry records."""
-    said, action = pick(flat, MESSAGE_KEYS), pick(flat, ACTION_KEYS)
+    said = pick(flat, MESSAGE_KEYS)
+    method, verb = pick(flat, ("methodname", "method", "operation", "eventname")), pick(flat, ACTION_KEYS)
+    action = " ".join(dict.fromkeys(str(x) for x in (method, verb) if x))
+    given = [pick(flat, names) for names in (("role", "permission", "privilege"), ("member", "grantee", "subject"))]
+    if action and any(given):
+        action += " " + " for ".join(str(x) for x in given if x)
     target = pick(flat, ("resource", "resource_name", "resourcename", "target", "service", "component", "object", "name"))
     actor = pick(flat, ("actor", "principalemail", "principal", "author", "user", "changed_by", "by"))
-    parts = [str(action)] if action else []
+    parts = [action] if action else []
     parts += [f"on {target}" if action else str(target)] if target and str(target) not in str(said) else []
     title = " ".join(parts) + (": " if parts and said else "") + str(said or "")
     return ((title or describe(flat)) + (f" by {actor}" if actor and str(actor) not in title else ""))[:300]
@@ -233,7 +261,7 @@ def find_level(flat):
 
 def find_component(flat):
     kind = flat.get("resource.type")
-    found = pick(flat, COMPONENT_KEYS)
+    found = pick({k: v for k, v in flat.items() if not isinstance(v, (int, float))}, COMPONENT_KEYS)
     return str(found or kind) if (found or kind) else None
 
 
@@ -308,6 +336,8 @@ class Loader:
             return self.csv(name, text, "\t" if suffix == ".tsv" else ",", hint, base)
         if suffix in CODE:
             return self.add("code", name, base + "L1", self.mask(text))
+        if re.search(r"^commit [0-9a-f]{7,40}\b", text, re.M) and re.search(r"^(?:Author|Date):", text, re.M):
+            return self.git_log(name, text.splitlines(), base)
         if suffix in (".diff", ".patch"):
             files = [line[6:] for line in text.splitlines() if line.startswith(("+++ b/", "--- a/"))]
             stamp = re.search(r"^Date:\s*(.+)$", text, re.M)
@@ -324,14 +354,49 @@ class Loader:
         stamped = sum(1 for line in lines if STAMP.match(line.lstrip("[ ")[:40]))
         if suffix == ".log" or (stamped >= 1 and stamped >= 0.3 * len([l for l in lines if l.strip()]) and suffix != ".md"):
             return self.log(name, lines, base)
+        self.pasted(name, lines, base, hint)
         kind = "ticket" if hint == "ticket" else "alert" if hint == "alert" else "doc"
         stamp = re.search(r"^\W*(?:opened|date|created|started|detected|fired|time)\w*\W*[:|]\W*(.+)$", text, re.I | re.M)
         when = parse_time(stamp[1]) if stamp else (parse_time(text) if kind == "alert" else None)
         self.add(kind, name, base + (f"L1-L{len(lines)}" if len(lines) > 1 else "L1"), self.mask(text), time=when)
 
-    def log(self, name, lines, base):
+    def git_log(self, name, lines, base):
+        """The text that `git log -p` prints, one change per commit."""
+        starts = [i for i, l in enumerate(lines) if re.match(r"commit [0-9a-f]{7,40}\b", l)]
+        for first, end in zip(starts, [*starts[1:], len(lines)]):
+            while end > first + 1 and not lines[end - 1].strip():
+                end -= 1
+            body = lines[first:end]
+            who = next((l[7:].strip() for l in body if l.startswith("Author:")), "")
+            when = next((parse_time(l) for l in body if l.startswith("Date:")), None)
+            said = "\n".join(l.strip() for l in body if l.startswith("    ")).strip()
+            files = [l[6:] for l in body if l.startswith(("+++ b/", "--- a/"))]
+            self.add("change", name, f"{base}L{first + 1}-L{end}", self.mask("\n".join(body)), time=when,
+                     fields={"ref": body[0].split()[1], "files": list(dict.fromkeys(files)), "message": self.mask(said),
+                             "author": self.store.redactor.person(re.sub(r"\s*<.*", "", who))})
+
+    def pasted(self, name, lines, base, hint):
+        """Logs, diffs and tables that someone pasted into a page."""
+        block = []
+        for number, line in enumerate([*lines, "```"], 1):
+            if line.lstrip().startswith("```") or number > len(lines):
+                body = [l for _, l in block]
+                if any(STAMP.match(l.lstrip("[ ")) for l in body):
+                    self.log(name, body, base, block[0][0] - 1)
+                block = []
+            elif block or lines[number - 2].lstrip().startswith("```") and number > 1:
+                block.append((number, line))
+        table = [(i, [c.strip() for c in l.strip().strip("|").split("|")]) for i, l in enumerate(lines, 1) if l.strip().startswith("|")]
+        if len(table) > 2 and hint in ("change", "log", "metric"):
+            keys = [k.lower().replace(" ", "_") for k in table[0][1]]
+            for number, cells in table[1:]:
+                row = {k: structured.scalar(v) for k, v in zip(keys, cells)}
+                if len(cells) == len(keys) and time_of(flatten(row)):
+                    self.object(name, f"{base}L{number}", row, hint)
+
+    def log(self, name, lines, base, offset=0):
         blocks = []
-        for number, line in enumerate(lines, 1):
+        for number, line in enumerate(lines, 1 + offset):
             starts = STAMP.search(line[:60]) or re.match(r"\W*(" + "|".join(LEVELS) + r")\b", line)
             if starts or not blocks:
                 if line.strip():
@@ -340,8 +405,15 @@ class Loader:
                 blocks[-1][1] = number
                 blocks[-1][2].append(line)
         year = next((t.year for t in (parse_time(l) for l in lines[:5]) if t), None)
+        followed = {}
+        for _, _, body in blocks:
+            word, rest = bare_word(body[0])
+            followed.setdefault(word, set()).add(re.sub(r"\d+", "#", rest)[:40])
         for first, last, body in blocks:
             level, component = log_header(body[0])
+            if component and component == bare_word(body[0])[0] and len(followed[component]) < 2 and len(blocks) > 1:
+                component = None  # a word that always starts the same sentence is part of the sentence
+            component = component or place_of(name)
             text = self.mask("\n".join(body))
             self.add("log", name, base + (f"L{first}-L{last}" if last > first else f"L{first}"), text,
                      time=parse_time(body[0], year), level=level, component=component)
@@ -396,7 +468,7 @@ class Loader:
         kind = classify(flat, hint)
         if kind is None:
             return False
-        when = parse_time(pick(flat, TIME_KEYS))
+        when = parse_time(time_of(flat))
         text = self.mask(json.dumps(value, ensure_ascii=False))
         if kind == "metric":
             number = pick(flat, ("value",))
@@ -415,6 +487,7 @@ class Loader:
             listed += [str(v) for k, v in safe.items() if re.search(r"files?\w*\.\d+(\.(path|name|file\w*))?$", k)]
             fields = {**safe, "files": list(dict.fromkeys(listed)), "message": change_title(safe),
                       "ref": str(pick(safe, ("sha", "commit_sha", "commit_hash", "commit", "commit_id", "id", "change_id"))
+                                 or pick(safe, ("version", "revision", "release", "build")) or pick(safe, ("methodname", "operation"))
                                  or pick(safe, ACTION_KEYS) or locator)}
         self.add(kind, name, locator, describe(safe), time=when, level=find_level(flat),
                  component=self.mask(find_component(flat) or "") or None, fields=fields)
@@ -537,11 +610,16 @@ class Loader:
             if r.kind == "metric" and r.time:
                 groups.setdefault((r.fields["series"], r.fields["entity"], r.fields["metric"]), []).append(
                     Point(r.time, r.fields["value"], r.source, r.locator))
+        shares = {}
+        for d in self.store.datasets:
+            shares.setdefault(d.group, set()).update(m for m in d.stats if " share where " in m)
         for d in self.store.datasets:
             when = parse_time(re.sub(r"^(\d{4})-?(\d{2})-?(\d{2})$", r"\1-\2-\3", d.period)) if d.period else None
             if when:
-                for metric, value in d.stats.items():
-                    entity, _, what = metric.rpartition(" ")
+                # A value that is absent from one day's file has a share of zero on that day.
+                absent = {m: 0.0 for m in shares[d.group] - set(d.stats) if m.split(" share where ")[0] in d.columns}
+                for metric, value in {**d.stats, **absent}.items():
+                    entity, _, what = metric.partition(" ") if " share where " in metric else metric.rpartition(" ")
                     groups.setdefault((f"{d.group} {metric}", d.group + (f" {entity}" if entity else ""), what), []).append(
                         Point(when + timedelta(days=1), value, d.source, "stats:" + metric))
         for (name, entity, metric), points in groups.items():
@@ -559,6 +637,9 @@ def column_stats(columns, rows):
             out[f"{key} average"] = round(statistics.fmean(numbers), 5)
         elif len(values) > 20 and len(set(map(str, values))) >= 0.3 * len(values):
             out[f"{key} duplicate_rate"] = round(1 - len(set(map(str, values))) / len(values), 5)
+        elif len(values) > 20 and len(set(map(str, values))) <= 12:
+            for value, count in Counter(map(str, values)).items():
+                out[f"{key} share where {value[:40]}"] = round(count / len(values), 5)
     return out
 
 
@@ -597,16 +678,43 @@ def _still_json(text):
         return False
 
 
+GENERIC = re.compile(r"^(?:logs?|app|application|server|output|std(?:out|err)|jobs?|main|errors?|access|system|messages?|console|run|runs|"
+                     r"events?|entries|worker|data|evidence|service|scheduler|incident|readme|notes?|current|latest|history|"
+                     r"[\d_.\-]+)$", re.I)
+
+
+def place_of(name):
+    """The component a log file belongs to, judged by its name or else its folder."""
+    parts = [re.sub(r"\.\w+$", "", p) for p in name.split("#")[0].split("/")]
+    for part in reversed(parts):
+        plain = re.sub(r"[_.-]?\d{4}-?\d{2}-?\d{2}.*$", "", part)
+        if plain and not GENERIC.match(plain):
+            return plain
+    return None
+
+
+def bare_word(line):
+    """The first word of the message and what follows it, when that word is plain lower case."""
+    body = STAMP.sub(" ", line, count=1)
+    match = re.match(r"[\W_]*(?:(?:" + "|".join(LEVELS) + r")\b[\W_]*)?([a-z][a-z]+)\s+([A-Za-z].*)", body)
+    return (match[1], match[2]) if match else (None, "")
+
+
 def log_header(line):
     """Level and component from the usual log line shapes."""
-    body = STAMP.sub(" ", line, count=1)
-    found = re.search(r"(?<![\w-])(" + "|".join(sorted(LEVELS, key=len, reverse=True)) + r")(?![\w-])", body[:80])
-    level = LEVELS[found[1]] if found else None
+    body = re.sub(r"[\[({]\s*[\])}]", " ", STAMP.sub(" ", line, count=1))
+    found = re.search(r"(?<![\w-])(" + "|".join(sorted(LEVELS, key=len, reverse=True)) + r")(?![\w-])", body[:80]) or re.search(
+        r"(?i)(?:\[\s*|\blevel=\"?)(trace|debug|info|notice|warn|warning|error|critical|fatal)\b\"?\s*\]?", body[:80])
+    level = LEVELS[found[1].upper()] if found else None
     around = body[:found.start()] + " " + body[found.end():] if found else body
     around = re.sub(r"\[?\b(run|pid|tid|thread|trace)[=:][^\s\]]*\]?|\[\d+\]", " ", around)
+    around = re.sub(r"\[(?:main|[\w.-]*(?:thread|worker|consumer|pool|exec|executor|dispatcher)[\w.-]*-\d+)\]|\{[\w.]+:\d+\}", " ", around, flags=re.I)
+    around = re.sub(r"[\[({]\s*[\])}]", " ", around)
     named = re.search(r"\b(?:task_id|task|job|service|component|logger|dag_id)[=:]\s*\"?([\w./-]+)", around)
     token = named or re.match(r"[\s\[\]({|:,.\-]*([A-Za-z][\w./-]*[A-Za-z0-9_])[\])}]?(?=\s*[:|\-\]]|\s)", around)
     component = token[1] if token else None
+    if component and re.fullmatch(r"(?:[a-z]\w*\.)+[A-Z]\w*", component):  # com.example.OrderSink, or c.e.OrderSink
+        component = component.rpartition(".")[2]
     if component and not named and not re.search(r"[_\-./\d]", component):
         after = around[token.end():].lstrip()
         # A bare English word is a component only if punctuation sets it apart, as in "loader - text" or "[loader]".
@@ -642,7 +750,8 @@ def resolve(store, source, locator):
         loader = Loader(store.root)
         loader.file(path, source_file)
         found = next(d for d in loader.store.datasets if d.source == source)
-        return f"{locator[6:]}={found.stats[locator[6:]]}"
+        column, share, _ = locator[6:].partition(" share where ")
+        return f"{locator[6:]}={found.stats[locator[6:]] if not share or locator[6:] in found.stats or column not in found.columns else 0.0}"
     text = decode(path.read_bytes())
     head, _, inner = locator.partition(":")
     if head.startswith("#"):
