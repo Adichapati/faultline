@@ -9,7 +9,7 @@ from .workbench import PlainFolder, Workbench
 
 def load(which):
     found = {}
-    for name in ("dev", "heldout") if which == "all" else (which,):
+    for name in ("dev", "heldout", "fresh") if which == "all" else (which,):
         found.update({key: name for key in importlib.import_module(f"lab.scenarios_{name}").SCENARIOS})
     return found
 

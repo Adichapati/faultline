@@ -20,7 +20,7 @@ from lab.score import score, table  # noqa: E402
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--set", default="all", choices=["dev", "heldout", "all"])
+    parser.add_argument("--set", default="all", choices=["dev", "heldout", "fresh", "all"])
     parser.add_argument("--skip-build", action="store_true", help="reuse the incidents already in ./incidents")
     parser.add_argument("--model", action="store_true", help="also ask the language model set in FAULTLINE_MODEL")
     args = parser.parse_args()

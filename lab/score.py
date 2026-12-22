@@ -9,7 +9,7 @@ def grade(diagnosis, truth):
     wanted = truth["root"]
     return {
         "verdict": diagnosis["verdict"]["decision"] == truth["verdict"],
-        "domain": diagnosis["failure_domain"] == truth["domain"],
+        "domain": diagnosis["failure_domain"] in ([truth["domain"]] if isinstance(truth["domain"], str) else truth["domain"]),
         # An empty list means the honest answer is that no cause can be named.
         "root_cause": all(w in said for w in wanted) if wanted else not root,
     }
