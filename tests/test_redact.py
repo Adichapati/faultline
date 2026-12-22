@@ -1,3 +1,4 @@
+"""Every key, token, password and person in these tests is invented. Secret scanners will flag them; none opens anything."""
 import unittest
 
 from faultline.redact import Redactor

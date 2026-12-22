@@ -68,6 +68,8 @@ The agent was tested blind on five sets of 15 incidents. Before each set was wri
 | Secrets and personal data are masked | Masking runs on text as it is read, before analysis, reports or a model see it. It works by pattern, so an unusual secret could get through. |
 | Weak evidence is said plainly | Below the bar, no cause is named. The report gives the best lead and what is missing. |
 
+**Secret scanners will flag this repository.** The keys, tokens and passwords in `tests/`, `lab/` and `examples/` are invented, and are there to prove that masking works. None of them opens anything.
+
 ## Optional language model
 
 FaultLine works without a language model, and all the scores above are without one. With `--model`, it can ask one for a second opinion through any OpenAI-style endpoint, such as Ollama. The model can suggest searches and causes. Its quotes are checked against the evidence and its influence is capped.
