@@ -169,7 +169,7 @@ class Case:
 
     def _origins(self):
         """Abnormal places with nothing abnormal upstream of them: where the trouble enters."""
-        solid = [a for a in self.anomalies if a.kind in ("error", "warning", "late", "metric", "shape") and a.entity]
+        solid = [a for a in self.anomalies if a.kind in ("error", "warning", "novel", "late", "metric", "shape") and a.entity]
         near = [a for a in solid if self.relevant(a)]
         solid = near or solid
         places = {self.place(a) for a in solid}
@@ -184,6 +184,13 @@ class Case:
         around = set(self.graph.upstream(node)) | set(self.graph.downstream(node))
         return bool(around & self.signal_nodes)
 
+    def on_origin_to_signal_path(self, node):
+        """Whether a node sits on a dependency path from an abnormal origin to the alert."""
+        if node in self.origins:
+            return True
+        return any(node in {downstream for _, downstream in self.graph.path(origin, target)}
+                   for origin in self.origins for target in self.signal_nodes)
+
     def at_origin(self, a):
         return a.entity is None or self.place(a) in self.origins
 
@@ -191,7 +198,8 @@ class Case:
         return self.at_origin(a) or self.related(self.place(a), self.origins) is not None
 
     def _window(self):
-        first = [a for a in self.anomalies if a.kind in ("error", "warning", "late", "metric", "shape") and self.at_origin(a)]
+        first = [a for a in self.anomalies if a.kind in ("error", "warning", "novel", "late", "metric", "shape") and
+                 (self.at_origin(a) or a.kind in ("error", "warning") and self.on_origin_to_signal_path(self.place(a)))]
         exact = [a.time for a in first if a.exact_time]
         onset = min(exact, default=self.signal.time or min((a.time for a in first), default=None))
         healthy = [a.healthy_until for a in first if a.healthy_until and a.healthy_until < onset] if onset else []
@@ -282,7 +290,8 @@ class Case:
 
     def symptom_text(self):
         """What the failure says about itself where it enters the system."""
-        parts = [f"{a.text} {a.summary}" for a in self.anomalies if a.kind != "alert" and a.kind != "missing" and self.at_origin(a)]
+        parts = [f"{a.text} {a.summary}" for a in self.anomalies if a.kind not in ("alert", "missing") and
+                 (self.at_origin(a) or a.kind in ("error", "warning") and self.on_origin_to_signal_path(self.place(a)))]
         if not parts:
             parts = [self.signal.text]
         if self.signal.threshold is not None:
@@ -425,7 +434,7 @@ def gather_candidates(case):
         out.append(Candidate("source_change", group[0].cites[0][0], f"in {group[0].cites[0][0]}, {' and '.join(parts)}",
                              min(a.healthy_until for a in group), " ".join(a.summary for a in group), {node},
                              [c for a in group[:3] for c in a.cites], anomaly=group[0]))
-    rank = {"error": 0, "warning": 1, "late": 2, "metric": 3}
+    rank = {"error": 0, "warning": 1, "novel": 2, "late": 3, "metric": 4}
     firsts = [a for a in case.anomalies if a.kind in rank and case.at_origin(a)]
     for a in sorted(firsts, key=lambda a: (rank[a.kind], a.time)):
         node = case.place(a)
@@ -509,8 +518,9 @@ def edits_named_thing(case, c):
 
 
 def failure_messages(case):
-    """What the first failing place said, without stack traces, whose code would add misleading words."""
-    said = [a.summary for a in case.anomalies if a.kind in ("error", "warning") and case.at_origin(a)]
+    """Failure messages at the origin or downstream on a dependency path to the alert."""
+    said = [a.summary for a in case.anomalies if a.kind in ("error", "warning") and
+            (case.at_origin(a) or case.on_origin_to_signal_path(case.place(a)))]
     plain = [s for s in said if "Traceback" not in s and "traceback" not in s]
     return " ".join(plain or [s.split("Traceback")[0] + " " + s[-160:] for s in said])
 
@@ -529,6 +539,28 @@ def changed_words(c):
     plus = set().union(*[w for w in rest if "+" in w] or [set()])
     minus = set().union(*[w for w in rest if "-" in w] or [set()])
     return " ".join(out + sorted((plus ^ minus) - {"+", "-"}))
+
+
+def shared_resource_usage(case, candidate):
+    """A new activity on a shared resource can explain a measured rise before the alert."""
+    fields = getattr(candidate.record, "fields", None) or {}
+    if candidate.kind != "change" or fields.get("nature") != "activity" or candidate.time is None:
+        return None
+    reachable = set(candidate.nodes)
+    for node in candidate.nodes:
+        reachable.update(case.graph.upstream(node))
+    for anomaly in case.anomalies:
+        if anomaly.kind != "metric" or anomaly.before is None or anomaly.after is None or anomaly.after <= anomaly.before:
+            continue
+        resource = case.place(anomaly)
+        if resource not in reachable or resource not in case.origins:
+            continue
+        if candidate.time <= (case.healthy_until or candidate.time) or candidate.time > anomaly.time:
+            continue
+        if case.onset and anomaly.time > case.onset:
+            continue
+        return resource, anomaly
+    return None
 
 
 def judge(case, candidates):
@@ -557,6 +589,12 @@ def judge(case, candidates):
                     c.tests.append(Test("named in the failure", "supports", round(W["edits_named_thing"] * telling(c), 2),
                                         f"The failure names {thing}, and this change is about {thing}."))
                 c.tests += [trace, effect(case, c, candidates), fit(c, messages, numbers, trace.points > 0 or bool(thing), blocking, before)]
+        shared = shared_resource_usage(case, c)
+        if shared:
+            resource, usage = shared
+            c.tests.append(Test("shared resource usage", "supports", W["shares_resource"],
+                                f"This new activity on {resource} came before its measured usage rose from {fmt(usage.before)} to {fmt(usage.after)}.",
+                                c.cites[:1] + usage.cites))
     explained = [c for c in candidates if c.kind == "change" and c.score >= 3 and proven(c)]
     for c in candidates:
         if c.kind == "condition":
