@@ -21,6 +21,11 @@ class ModelTest(FolderCase):
                 body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
                 requests.append(body)
                 answer = reply(body) if callable(reply) else reply
+                if isinstance(answer, int):  # a status code: the server refuses the request
+                    self.send_response(answer)
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
                 text = answer if isinstance(answer, str) else json.dumps(answer)
                 data = json.dumps({"choices": [{"message": {"content": text}}],
                                    "usage": {"prompt_tokens": 100, "completion_tokens": 20}}).encode()
@@ -42,6 +47,21 @@ class ModelTest(FolderCase):
 
     def scores(self, report):
         return {h["ref"]: h["score"] for h in report["hypotheses"]}
+
+    def test_a_model_that_thinks_out_loud_still_answers(self):
+        """Seen with qwen3:4b: unless told not to, it spends every token on thinking and the answer comes back empty."""
+        good = {"opinions": [{"hypothesis": "H1", "explains": "no", "because": "x", "evidence": "E1", "quote": "orders_daily"}]}
+        model, _ = self.serve(lambda body: good if body.get("reasoning_effort") == "none" else "")
+        report, _ = investigate(self.root, model)
+        self.assertNotEqual(self.scores(report), self.scores(self.plain))
+
+    def test_a_server_that_does_not_know_the_thinking_setting_is_asked_without_it(self):
+        good = {"searches": ["bucket"], "opinions": [{"hypothesis": "H1", "explains": "no", "because": "x", "evidence": "E1", "quote": "orders_daily"}]}
+        model, requests = self.serve(lambda body: 400 if "reasoning_effort" in body else good)
+        report, _ = investigate(self.root, model)
+        self.assertNotEqual(self.scores(report), self.scores(self.plain))
+        self.assertGreaterEqual(len(requests), 3)
+        self.assertEqual(sum("reasoning_effort" in r for r in requests), 1, "it should remember, not try again every time")
 
     def test_an_invented_quote_is_rejected(self):
         model, _ = self.serve({"opinions": [{"hypothesis": "H2", "explains": "yes", "because": "x", "evidence": "E1",

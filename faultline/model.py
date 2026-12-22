@@ -35,6 +35,7 @@ class Model:
         self.model = name or os.environ.get("FAULTLINE_MODEL") or "qwen3:4b"
         self.key = key or os.environ.get("FAULTLINE_API_KEY") or ""
         self.seed, self.timeout = seed, timeout
+        self.options = {"reasoning_effort": "none"}  # a model that thinks out loud can use up its whole answer on it
         self.calls = self.tokens_in = self.tokens_out = self.good = 0
 
     @property
@@ -52,20 +53,26 @@ class Model:
         return {"model_calls": self.calls, "tokens_in": self.tokens_in, "tokens_out": self.tokens_out}
 
     def declaration(self):
-        return {"model": self.model, "endpoint": self.url, "temperature": 0, "seed": self.seed, "max_rounds": self.ROUNDS,
+        return {"model": self.model, "endpoint": self.url, "temperature": 0, "seed": self.seed, "options": self.options, "max_rounds": self.ROUNDS,
                 "prompt_file": "faultline/prompts/review.txt", "prompt_sha256": hashlib.sha256(PROMPT.encode()).hexdigest()}
 
     def ask(self, messages):
         body = {"model": self.model, "messages": messages, "temperature": 0, "seed": self.seed, "max_tokens": 1200,
-                "response_format": {"type": "json_schema", "json_schema": {"name": "review", "schema": SCHEMA}}}
+                "response_format": {"type": "json_schema", "json_schema": {"name": "review", "schema": SCHEMA}}, **self.options}
         headers = {"Content-Type": "application/json", "User-Agent": "faultline"}
         if self.key:
             headers["Authorization"] = f"Bearer {self.key}"
         request = urllib.request.Request(f"{self.url}/chat/completions", json.dumps(body).encode(), headers)
         self.calls += 1
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open(request, timeout=self.timeout) as response:
-            data = json.load(response)
+        try:
+            with opener.open(request, timeout=self.timeout) as response:
+                data = json.load(response)
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (400, 422) or not self.options:
+                raise
+            self.options = {}  # this server does not know the setting
+            return self.ask(messages)
         used = data.get("usage") or {}
         self.tokens_in += used.get("prompt_tokens", 0)
         self.tokens_out += used.get("completion_tokens", 0)
