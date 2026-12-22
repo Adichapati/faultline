@@ -87,7 +87,7 @@ class Store:
 
 # ---------------------------------------------------------------- time
 
-ISO = r"\d{4}[-/]\d{2}[-/]\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d{1,9})?)?\s?(?:Z\b|UTC\b|[+-]\d{2}:?\d{2}\b)?"
+ISO = r"\d{4}[-/]\d{2}[-/]\d{2}(?:T|,? )\d{2}:\d{2}(?::\d{2}(?:[.,]\d{1,9})?)?\s?(?:Z\b|UTC\b|[+-]\d{2}:?\d{2}\b)?"
 CLF = r"\d{2}/[A-Z][a-z]{2}/\d{4}:\d{2}:\d{2}:\d{2} [+-]\d{4}"
 SYSLOG = r"[A-Z][a-z]{2} [ \d]\d \d{2}:\d{2}:\d{2}"
 STAMP = re.compile(f"({ISO})|({CLF})|({SYSLOG})")
@@ -114,7 +114,7 @@ def parse_time(value, year=None):
         return parse_time(float(text)) if re.fullmatch(r"\d{10}(\.\d+)?|\d{13}|\d{16}|\d{19}", text) else None
     try:
         if match[1]:
-            clean = match[1].replace("/", "-").replace(",", ".").replace("UTC", "Z").replace("Z", "+00:00")
+            clean = match[1].replace(", ", " ").replace("/", "-").replace(",", ".").replace("UTC", "Z").replace("Z", "+00:00")
             clean = re.sub(r"\s(?=[+-]\d{2}:?\d{2}$)", "", clean)
             clean = re.sub(r"(\.\d{6})\d+", r"\1", clean)
             stamp = datetime.fromisoformat(clean.strip())
@@ -234,7 +234,7 @@ def find_level(flat):
 def find_component(flat):
     kind = flat.get("resource.type")
     found = pick(flat, COMPONENT_KEYS)
-    return str(kind or found) if (kind or found) else None
+    return str(found or kind) if (found or kind) else None
 
 
 # ---------------------------------------------------------------- loading
@@ -557,7 +557,7 @@ def column_stats(columns, rows):
         numbers = [v for v in values if isinstance(v, (int, float)) and not isinstance(v, bool)]
         if values and len(numbers) == len(values):
             out[f"{key} average"] = round(statistics.fmean(numbers), 5)
-        elif len(values) > 20 and len(set(map(str, values))) >= 0.9 * len(values):
+        elif len(values) > 20 and len(set(map(str, values))) >= 0.3 * len(values):
             out[f"{key} duplicate_rate"] = round(1 - len(set(map(str, values))) / len(values), 5)
     return out
 

@@ -35,6 +35,16 @@ class Graph:
     def nodes(self):
         return set(self.parents) | set(self.children)
 
+    def owner(self, source, parent, places):
+        """The component a configuration section belongs to: itself, or the nearest enclosing section that is one."""
+        probe = parent
+        while probe:
+            for name in (self.sections.get((source, probe)), re.sub(r"\[\d+\]", "", probe.rpartition(".")[2])):
+                if name in places:
+                    return name
+            probe = probe.rpartition(".")[0]
+        return self.sections.get((source, parent))
+
     def _walk(self, start, step):
         seen, queue = {}, deque([(start, 0)])
         while queue:

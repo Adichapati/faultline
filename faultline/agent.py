@@ -8,7 +8,7 @@ from . import __version__
 from .anomaly import Finder, fmt, quote, read_signal
 from .evidence import load, resolve
 from .graph import build_graph, section_of, short
-from .reasoning import (KNOW, LIMITS, Case, confidence, decide, failure_domain, find_instructions, gather_candidates,
+from .reasoning import (KNOW, LIMITS, Case, changed_lines, confidence, decide, failure_domain, find_instructions, gather_candidates,
                         judge, missing_evidence, planned_events, prior_incidents, settle, severity, tokens, what_changed)
 
 
@@ -185,17 +185,22 @@ def investigate(folder, model=None):
 
 
 def no_signal(store, book, started):
-    return {"schema": "faultline.diagnosis/1", "agent_version": __version__, "incident": store.root.name,
+    return empty_report(store.root.name, "No alert or signal was found in the folder.", len(book.steps), started), book.steps
+
+
+def empty_report(incident, reason, steps=0, started=None):
+    """The honest answer when an investigation could not be done."""
+    return {"schema": "faultline.diagnosis/1", "agent_version": __version__, "incident": incident,
             "status": "awaiting_human_review", "signal": None,
             "verdict": {"decision": "inconclusive", "kind": None, "confidence": 0.5, "reasons": []},
             "failure_domain": "unclassified", "failure_domain_label": "Not classified", "second_domain": None,
             "severity": {"level": "SEV4", "reasons": ["Too little evidence to judge the impact."]}, "root_cause": None,
             "best_lead": None, "causal_chain": [], "hypotheses": [], "timeline": [],
             "dependencies": {"trouble_starts_at": [], "affected": [], "path": []}, "prior_incidents": [],
-            "untrusted_instructions": [], "missing_evidence": ["No alert or signal was found in the folder."],
-            "evidence": {}, "usage": {"mode": "rules only, no language model", "tool_calls": len(book.steps), "tokens_in": 0,
-                                      "tokens_out": 0, "model_calls": 0, "seconds": round(time.perf_counter() - started, 2)},
-            "human_decision": {"state": "pending", "options": ["approve", "reject", "send_back"]}}, book.steps
+            "untrusted_instructions": [], "missing_evidence": [reason],
+            "evidence": {}, "usage": {"mode": "rules only, no language model", "tool_calls": steps, "tokens_in": 0,
+                                      "tokens_out": 0, "model_calls": 0, "seconds": round(time.perf_counter() - started, 2) if started else 0},
+            "human_decision": {"state": "pending", "options": ["approve", "reject", "send_back"]}}
 
 
 def failed_citations(store, evidence):
@@ -234,7 +239,7 @@ def describe_root(case, root, ranked, verdict, gaps, book):
         best = ranked[0] if ranked and ranked[0].score > 0 else None
         return None, {"title": best.title, "ref": best.ref, "probability": round(best.probability, 2),
                       "evidence": book.cite(best.cites)} if best else None
-    value, level = confidence(root, gaps, case)
+    value, level = confidence(root, gaps, case, verdict)
     change = what_changed(root.record) if root.kind == "change" else ""
     statement = {"change": f"A change caused this. {change}", "source_change": f"The incoming data changed: {root.title}",
                  "condition": f"The failure began here: {root.title}"}[root.kind]
@@ -256,7 +261,7 @@ def hypothesis(c, book):
 def change_quote(case, root):
     """Cite the part of a change that shares the most with the failure."""
     source, locator, _ = root.cites[0]
-    lines = [l for l in root.text.splitlines() if l[:1] in "+-" and not l.startswith(("+++", "---"))]
+    lines = [l for l in changed_lines(root.text) if l[1:].strip()]
     if not lines:
         return [(source, locator, None)], []
     best = max(lines, key=lambda l: (len(tokens(l) & set(root.shared)), l[0] == "+"))
@@ -270,7 +275,7 @@ def linked_config(case, root):
     symptom, out = tokens(case.symptom_text()), []
     for r in case.store.of("config"):
         parent, key = section_of(r.fields["key"])
-        owner, key = case.graph.sections.get((r.source, parent)), key.lower()
+        owner, key = case.owner(r), key.lower()
         if root.kind == "source_change":
             # A contract or mapping that says how the changed field is treated.
             field_name = re.sub(r"\W+$", "", re.split(r"[.\[]", parent)[-1]).lower()
@@ -315,7 +320,7 @@ def causal_chain(case, root, verdict, book):
     for r in linked_config(case, root) if verdict["kind"] != "rule" else []:
         add(f"{short(case.store, r.source)} still says {r.text}", None, [(r.source, r.locator, None)],
             "It says how this field is checked on arrival." if root.kind == "source_change" else
-            f"This is how {case.graph.sections.get((r.source, section_of(r.fields['key'])[0]), 'the failing step')} is set up.")
+            f"This is how {case.owner(r)} is set up.")
     if verdict["kind"] == "rule":
         measured = verdict["measured"]
         add(f"The measured value stayed normal at {fmt(measured['current'].value)} (usually {fmt(measured['usual'])}).",

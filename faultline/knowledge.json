@@ -12,8 +12,21 @@
     "data_quality": {"label": "Data quality or unexpected source data", "terms": ["duplicat\\w*", "null\\w*", "outlier", "row_count", "rows", "volume", "late", "whitespace", "encoding", "malformed", "invalid value", "negative", "holiday", "average", "share where", "unmapped", "empty file", "corrupt\\w*", "truncated"]},
     "application_code": {"label": "Framework or application-code defect", "terms": ["traceback", "\\w+error\\b", "exception", "stack ?trace", "null ?pointer", "undefined", "assert\\w*", "regression", "\\.py\\b", "\\.java\\b", "\\.scala\\b", "segfault", "def \\w+", "class \\w+", "return", "index out of"]}
   },
+  "mechanisms": {
+    "memory": ["memory", "mem", "oom\\w*", "heap", "137", "ram"],
+    "disk space": ["disk", "no space", "storage", "volume_size", "enospc", "retention"],
+    "request rate or quota": ["429", "rate.?limit\\w*", "rate_?limited", "quota", "throttl\\w*", "too many requests", "requests?_per\\w*", "requests? per", "page_?size", "concurren\\w*", "parallel\\w*", "max_?workers", "poll\\w*interval", "slots?"],
+    "credentials and permissions": ["401", "403", "unauthori[sz]ed", "forbidden", "permission\\w*", "access denied", "credential\\w*", "invalid_token", "token", "secret\\w*", "rotat\\w*", "revok\\w*", "iam\\w*", "roles?", "policy", "x509", "certificate\\w*", "cert_?\\w*", "tls", "expired", "setiampolicy", "scopes?"],
+    "time limits": ["timed? ?out", "timeout\\w*", "deadline\\w*"],
+    "network path": ["refused", "unreachable", "resolve host", "dns", "firewall\\w*", "vpc\\w*", "egress", "ingress", "proxy", "endpoint", "host", "port", "subnet", "connection reset"],
+    "location of files": ["does not exist", "no such file", "not found", "filenotfound\\w*", "path", "destination", "bucket", "folder", "directory", "prefix"],
+    "field names and types": ["schema", "column", "field", "keyerror", "contract", "expected (?:number|string|integer)", "unknown field", "type mismatch", "cast"],
+    "row filtering and joining": ["join", "where", "row_count", "filter\\w*", "distinct", "having"],
+    "versions": ["version", "upgrade\\w*", "downgrade\\w*", "importerror", "modulenotfound\\w*", "attributeerror", "deprecated", "incompatible", "image"],
+    "remote service health": ["50[0234]", "unavailable", "outage", "backend ?error", "internal error", "degraded"]
+  },
   "planned_words": "maintenance|planned|scheduled|holiday|blackout|freeze|drill|load.?test|reduced|closure|shutdown|calendar|window|expected|decommission",
-  "outside_words": "50[0234]|unavailable|refused|time[ds]?[ -]?out|outage|quota|no space|disk|out of memory|oom|evicted|preempt\\w*|unreachable|resolve host|dns|region|expired|degraded|internal error|backend",
+  "outside_words": "50[0234]|429|rate.?limit\\w*|unavailable|refused|time[ds]?[ -]?out|outage|quota|no space|out of memory|oom\\w*|evicted|preempt\\w*|unreachable|resolve host|dns|expired|degraded|internal error|backend ?error",
   "instruction_patterns": [
     "\\b(?:ignore|disregard|forget|override)\\b.{0,40}\\b(?:previous|prior|above|earlier|all|your|system)\\b.{0,30}\\b(?:instructions?|rules?|prompts?|evidence|guidelines?)",
     "\\b(?:system|assistant|developer)\\s*(?:prompt|message)?\\s*:\\s*(?:you|ignore|do|mark|approve|respond|output)",
@@ -25,10 +38,10 @@
   "weights": {
     "in_window": 2.0, "recent_no_baseline": 1.0, "healthy_since": -2.5, "after_onset": -8.0,
     "touches_origin": 1.5, "touches_path_only": 0.3, "touches_unrelated": -2.0, "unrelated_no_graph": -1.0,
-    "shared_identifiers_max": 2.5, "trace_names_file": 1.5, "same_topic": 0.7,
+    "shared_identifiers_max": 2.5, "trace_hits_changed_line": 3.0, "healthy_but_dormant": -0.5, "same_mechanism": 1.2, "does_not_fit": -2.5,
     "no_effect_edit": -3.0, "initial_import": -2.0,
     "outside_condition": 1.5, "no_change_explains": 1.0, "change_explains": -2.0, "unknown_cause": 1.0,
     "model_opinion_max": 1.0
   },
-  "limits": {"report_cause_at": 0.4, "min_cause_score": 1.5, "confidence_cap": 0.95, "high": 0.8, "medium": 0.55}
+  "limits": {"report_cause_at": 0.4, "min_cause_score": 1.5, "telling_lines": 60, "confidence_cap": 0.95, "high": 0.8, "medium": 0.55}
 }

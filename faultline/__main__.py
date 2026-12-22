@@ -2,10 +2,11 @@
 import argparse
 import json
 import sys
+import traceback
 from pathlib import Path
 
 from . import guard
-from .agent import investigate
+from .agent import empty_report, investigate
 from .model import Model
 from .report import VERDICTS, markdown
 
@@ -31,9 +32,17 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     guard.install(out, hosts={Model().host} if args.model else ())
 
+    broken = 0
     for folder in args.folders:
         model = Model() if args.model else None
-        report, trace = investigate(folder, model)
+        try:
+            report, trace = investigate(folder, model)
+        except Exception as exc:  # one bad folder must not cost the others their diagnosis
+            broken += 1
+            where = traceback.extract_tb(exc.__traceback__)[-1]
+            reason = f"The agent itself failed on this folder: {type(exc).__name__} in {Path(where.filename).name}:{where.lineno}. Nothing below was concluded."
+            report, trace = empty_report(folder.resolve().name, reason), []
+            print(f"{folder.name}: {reason}", file=sys.stderr)
         if model:
             report["usage"]["declaration"] = model.declaration()
         target = out / report["incident"]
@@ -46,7 +55,7 @@ def main(argv=None):
         print(f"  {rc['level']} confidence ({rc['confidence']:.0%}): {rc['statement']}" if rc else
               "  No root cause named: " + ("nothing is wrong." if report["verdict"]["decision"] == "false_alarm" else "the evidence is too weak."))
         print(f"  Report: {target / 'report.md'}")
-    return 0
+    return 1 if broken else 0
 
 
 if __name__ == "__main__":
