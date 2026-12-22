@@ -1,0 +1,42 @@
+[platform]
+name = "parcelflow"
+owner = "data-platform@parcelflow.example"
+
+[source]
+name = "partner_scan_api"
+url = "https://scans.partner.example/v1"
+secret = "source_token"
+secret_version = 3
+page_size = 200
+timeout_s = 10
+max_retries = 3
+backoff_s = 2
+
+[tasks.ingest_scans]
+reads = ["partner_scan_api"]
+writes = ["landing/scans"]
+
+[tasks.load_staging]
+depends_on = ["ingest_scans"]
+reads = ["landing/scans"]
+writes = ["stg_scans"]
+contract = "contracts/scan_event.json"
+
+[tasks.load_facilities]
+reads = ["reference/facilities.csv"]
+writes = ["dim_facility"]
+
+[tasks.build_fact_shipments]
+depends_on = ["load_staging", "load_facilities"]
+sql = "sql/fact_shipments.sql"
+writes = ["fact_shipments"]
+
+[tasks.build_mart_sla]
+depends_on = ["build_fact_shipments"]
+sql = "sql/mart_sla_daily.sql"
+writes = ["mart_sla_daily"]
+
+[tasks.export_dashboard]
+depends_on = ["build_mart_sla"]
+destination = "exports"
+max_file_kb = 256

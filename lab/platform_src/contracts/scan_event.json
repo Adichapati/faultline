@@ -1,0 +1,14 @@
+{
+  "name": "scan_event",
+  "version": 4,
+  "fields": {
+    "scan_id": {"type": "string", "required": true},
+    "shipment_id": {"type": "string", "required": true},
+    "facility_code": {"type": "string", "required": true},
+    "scanned_at": {"type": "string", "required": true},
+    "due_at": {"type": "string", "required": true},
+    "weight_kg": {"type": "number", "required": false},
+    "fee": {"type": "number", "required": true},
+    "customer_email": {"type": "string", "required": false}
+  }
+}

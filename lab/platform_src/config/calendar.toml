@@ -1,0 +1,10 @@
+# Days on which the partner network runs reduced operations.
+[[events]]
+date = "2026-10-02"
+name = "Gandhi Jayanti"
+expected_volume = "about 20% of a normal day"
+
+[[events]]
+date = "2026-12-25"
+name = "Christmas Day"
+expected_volume = "about 20% of a normal day"

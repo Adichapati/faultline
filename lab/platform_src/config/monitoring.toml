@@ -1,0 +1,44 @@
+# Alert rules. A check fires when the observed value is below min or above max.
+
+[[checks]]
+name = "staging_row_count_low"
+entity = "stg_scans"
+metric = "row_count"
+min = 500
+severity = "high"
+
+[[checks]]
+name = "staging_weight_nulls"
+entity = "stg_scans"
+metric = "weight_kg_null_rate"
+max = 0.05
+severity = "medium"
+
+[[checks]]
+name = "fact_row_count_low"
+entity = "fact_shipments"
+metric = "row_count"
+min = 480
+severity = "high"
+
+[[checks]]
+name = "mart_revenue_out_of_range"
+entity = "mart_sla_daily"
+metric = "revenue"
+min = 4000
+max = 22000
+severity = "high"
+
+[[checks]]
+name = "mart_on_time_rate_low"
+entity = "mart_sla_daily"
+metric = "on_time_rate"
+min = 0.80
+severity = "medium"
+
+[[checks]]
+name = "dashboard_freshness"
+entity = "export_dashboard"
+metric = "hours_since_success"
+max = 20
+severity = "critical"
