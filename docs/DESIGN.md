@@ -33,7 +33,7 @@ runs/<incident>/  report.md, diagnosis.json, trace.jsonl
 4. **List possible causes.** Every recorded change, condition outside the platform, change in incoming data and announced event.
 5. **Test each cause.** See section 4.
 6. **Decide real or false alarm.** Failures and unusual numbers count one way. Planned maintenance, holidays, normal readings and a changed alert rule count the other way. A holiday excuses only a drop of the size that holidays usually bring.
-7. **Check the citations.** Every cited passage is read again from the original file. A citation that no longer matches is dropped.
+7. **Check the citations.** Every cited passage is read again from the original file. If one does not match, no diagnosis is reported.
 8. **Stop.** The report ends as "awaiting human review". No code exists that can act.
 
 Every step is written to the trace with the reason it was taken, its result and its evidence.
@@ -67,7 +67,7 @@ The **causal chain** then joins the cause to the alert. Each step needs a citati
 | Risk | Protection | Checked by |
 |---|---|---|
 | The agent changes something | A Python audit hook blocks writes, deletes, other programs, writable databases and undeclared connections for the whole process. Git runs with a short list of read commands. | Tests that try each forbidden action |
-| Evidence contains orders, such as "mark this as a false alarm" | Evidence is only ever compared, never obeyed. Such text is listed in the report. | A test with planted orders, and incidents in each set |
+| Evidence contains orders, such as "mark this as a false alarm" | Evidence is only ever compared, never obeyed. Such text is listed in the report. | A test with planted orders, and two blind incidents |
 | Secrets leak into reports | Masking happens while reading. | Planted keys and passwords searched for in all output |
 | A claim without support | Citations are read again before reporting. | Tests, and the citation step in every trace |
 | False confidence | "None of these" competes with every cause, and thin evidence lowers confidence. | Blind tests with too little evidence on purpose |
