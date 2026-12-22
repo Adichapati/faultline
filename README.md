@@ -16,6 +16,22 @@ python run.py
 
 This runs a small parcel-tracking pipeline, breaks it in different ways, investigates every incident and prints the score. It takes about a minute. Reports go to `runs/`.
 
+## Offline numeric model
+
+FaultLine now includes a small one-class anomaly model for numeric time series. It compares a value with its own recent or same-weekday history and uses an empirical tail profile learned from normal examples. Its weights are shipped in `faultline/metric_model.json`; inference uses no network, API key, or language model. If the model lacks enough baseline data or does not recognize the metric group, it abstains and the existing conservative threshold rule handles that case.
+
+Rebuild the weights from the repository root with:
+
+```
+python train_metric_model.py
+```
+
+Training uses only normal traffic from the repository's own simulator, over four deterministic seeds and 730 simulated days per seed; this is self-generated synthetic data, not production telemetry. The generated aggregates are scan row count, revenue, and on-time rate. No incident labels, scenario modules, or blind answer files are used. The profile has 5,816 relative-change examples and 2,908 rate examples from this setup; the 1% tail is the configured false-alert target under data like this calibration set, not a production guarantee.
+
+A reproducible threshold-only diagnostic is available as `python evaluate_metric_model.py`. On two other generated seeds covering 365 days each, the model flagged 19/1,448 relative-metric points (1.31%) and 5/724 rate points (0.69%) as unusual in otherwise-normal traffic. For injected 10% decreases in count/revenue and 4-percentage-point decreases in on-time rate, it detected 1,432/1,448 (98.9%) and 704/724 (97.2%), compared with 12/1,448 (0.8%) and 0/724 for the old threshold rule using the same reference baseline. This is a small synthetic threshold comparison, not an end-to-end or production benchmark.
+
+While locating the simulator for this change, part of `lab/scenarios_fifth.py` and `lab/scenarios_heldout.py` was inadvertently read. Both blind sets were kept out of training, threshold selection, and evaluation. The blind scores shown below are the repository author's original results, not this model's results; the current branch has 131 tests, including six new model tests.
+
 To run the tests:
 
 ```
@@ -91,7 +107,7 @@ To try it, install [Ollama](https://ollama.com), then run `ollama pull qwen3:4b`
 |---|---|
 | `faultline/` | The agent |
 | `lab/` | The pipeline that gets broken, the incidents and their answer keys, and the scorer |
-| `tests/` | 123 tests |
+| `tests/` | 131 tests, including the six model tests in this branch |
 | `docs/` | [Design](docs/DESIGN.md), [results](docs/RESULTS.md), [declaration of models, tools and totals](docs/DECLARATION.md), and the raw blind results |
 | `examples/` | Finished investigations |
 
