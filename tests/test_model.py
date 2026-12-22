@@ -1,5 +1,6 @@
 """A language model may suggest; only checked evidence counts. The server here plays a dishonest or broken model."""
 import json
+import re
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -77,6 +78,21 @@ class ModelTest(FolderCase):
         report, _ = investigate(self.root, model)
         self.assertAlmostEqual(self.scores(self.plain)["SetIamPolicy"] - self.scores(report)["SetIamPolicy"], 1.0)
         self.assertEqual(report["root_cause"]["ref"], "SetIamPolicy")
+
+    def test_the_failure_itself_is_not_accepted_as_its_own_cause(self):
+        """Seen with qwen3:4b: it named a warning about the failure as the cause, and the report became more sure of it."""
+        bundle = test_investigate.InvestigateTest.iam_incident(self)
+        bundle["logs"].append(test_investigate.entry("2026-12-06T03:00:09Z", "WARNING", "bigquery_resource", "retry 2 for orders_daily also denied"))
+        self.put("bundle.json", bundle)
+        plain = investigate(self.root)[0]
+
+        def reply(body):
+            found = re.search(r'id="(E\d+)"[^>]*>[^<]*retry 2 for orders_daily also denied', body["messages"][1]["content"])
+            return {"searches": ["also denied"], "new_causes": [{"statement": "x", "evidence": found[1], "quote": "orders_daily also denied"}] if found else []}
+        model, _ = self.serve(reply)
+        report, trace = investigate(self.root, model)
+        self.assertEqual(self.scores(report), self.scores(plain))
+        self.assertTrue(any("about the failure itself" in s["result"] for s in trace if s["tool"] == "ask_model"))
 
     def test_the_same_opinion_repeated_counts_once(self):
         one = {"hypothesis": "H1", "explains": "no", "because": "x", "evidence": "E1", "quote": "orders_daily"}

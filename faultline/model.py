@@ -148,6 +148,9 @@ class Model:
             if record is None:
                 notes.append("suggested cause rejected: that evidence does not describe an event")
                 continue
+            if record.kind == "log" and case.finder.abnormal(record):
+                notes.append("suggested cause rejected: that is a message about the failure itself")
+                continue
             c = Candidate("change", record.fields.get("ref", f"{record.source}:{record.locator}"), record.text.split("\n")[0][:140], record.time,
                           record.text, nodes_of_change(case, record), [(*place, None)], record=record, files=record.fields.get("files", []))
             judge(case, [c])  # a suggested cause faces exactly the same tests
