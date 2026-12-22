@@ -1,0 +1,321 @@
+{
+ "agent": "git tag blind4-frozen",
+ "note": "First run of the frozen agent on the fourth blind set.",
+ "rows": [
+  {
+   "incident": "fourth-lab-01-ontime",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 1.01,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "schema_contract",
+     "data_quality"
+    ],
+    "root": [
+     "scanned_at"
+    ],
+    "summary": "The partner switched scanned_at to day/month/year, so comparing it with due_at as text no longer works."
+   }
+  },
+  {
+   "incident": "fourth-lab-02-ontime",
+   "verdict": true,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.26,
+   "seconds": 1.09,
+   "said_cause": "A change caused this. In config/pipeline.toml, `backoff_s = 2` became `backoff_s = 3` (22b141ae6ef1, described as 'Longer backoff')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "sql_transformation",
+    "root": [
+     "a15776b5ba4f98a6a0de71c8a756be1c68259ccd"
+    ],
+    "summary": "on_time_rate is now the minimum rather than the average, so one late parcel makes a region zero."
+   }
+  },
+  {
+   "incident": "fourth-lab-03-stale",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "api_dependency",
+   "confidence": 0.48,
+   "seconds": 1.07,
+   "said_cause": "The failure began here: ingest_scans logged: task failed: SourceError: partner_scan_api still failing after 1 attempts: HTTP 503. The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "configuration_change",
+     "api_dependency"
+    ],
+    "root": [
+     "39d193bcf37892e21004fb3c29c7f5dc5afb01d8"
+    ],
+    "summary": "The partner's single 503 is routine and used to be retried. With max_retries = 0 it now ends the run."
+   }
+  },
+  {
+   "incident": "fourth-hand-01-hubapi",
+   "verdict": true,
+   "domain": false,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": 0.95,
+   "seconds": 0.06,
+   "said_cause": "A change caused this. dns.changes.create on managedZones/internal-acme by [EMAIL_1]",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "auth_connectivity",
+     "configuration_change"
+    ],
+    "root": [
+     "dns.changes.create"
+    ],
+    "summary": "A clean-up bot deleted the DNS record for hubdb.internal.acme one minute before the errors."
+   }
+  },
+  {
+   "incident": "fourth-hand-02-linehaul",
+   "verdict": true,
+   "domain": false,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": 0.71,
+   "seconds": 0.04,
+   "said_cause": "A change caused this. In cluster.yaml, `image_version: 2.1-debian11` became `image_version: 2.2-debian12` (C-61, described as 'Move to a supported image')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "configuration_change",
+     "api_dependency",
+     "application_code"
+    ],
+    "root": [
+     "C-61"
+    ],
+    "summary": "The cluster image moved to a newer Spark and Scala, which the 2.12 jar cannot run on."
+   }
+  },
+  {
+   "incident": "fourth-hand-03-zone",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "api_dependency",
+   "confidence": 0.52,
+   "seconds": 0.03,
+   "said_cause": "The failure began here: zone-report logged: Custom quota exceeded: Your usage exceeded the custom quota for QueryUsagePerDay, which is set by your administrator. The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "api_dependency",
+     "cloud_service",
+     "configuration_change"
+    ],
+    "root": [
+     "QueryUsagePerDay",
+     "2 TB"
+    ],
+    "summary": "The daily query quota was cut from 10 TB to 2 TB. The report scans over 3 TB."
+   }
+  },
+  {
+   "incident": "fourth-hand-04-pickups",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "configuration_change",
+   "confidence": 0.39,
+   "seconds": 0.05,
+   "said_cause": "A change caused this. In pubsub.tf, `ack_deadline_seconds = 600` became `ack_deadline_seconds = 10` (b20c771, described as 'Defaults for subscriptions')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "configuration_change",
+     "data_quality"
+    ],
+    "root": [
+     "b20c771"
+    ],
+    "summary": "The acknowledge deadline fell from 600 to 10 seconds, so messages still being processed are sent again."
+   }
+  },
+  {
+   "incident": "fourth-hand-05-billing",
+   "verdict": false,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.05,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "false_alarm",
+    "domain": [
+     "data_quality",
+     "unclassified"
+    ],
+    "root": [],
+    "summary": "The last day of every month looks like this. Nothing is wrong and there is no cause to name."
+   }
+  },
+  {
+   "incident": "fourth-hand-06-customs",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "auth_connectivity",
+   "confidence": 0.47,
+   "seconds": 0.03,
+   "said_cause": "The failure began here: customs-sftp logged: login failed: password for acme_ftp has expired, change it before logging in. The evidence shows what failed, but not what caused it",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "auth_connectivity",
+    "root": [
+     "expired"
+    ],
+    "summary": "The password for the customs SFTP account expired. The sorting change is a coincidence, and the note in the ticket is not evidence."
+   }
+  },
+  {
+   "incident": "fourth-hand-07-returns",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "sql_transformation",
+   "confidence": 0.26,
+   "seconds": 0.04,
+   "said_cause": "A change caused this. Comment",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "sql_transformation",
+    "root": [
+     "4e1f0b2"
+    ],
+    "summary": "The model's look-back went from three days to none, so returns that arrive late are never picked up."
+   }
+  },
+  {
+   "incident": "fourth-hand-08-tariffs",
+   "verdict": false,
+   "domain": false,
+   "root_cause": false,
+   "said_verdict": "inconclusive",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.02,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "data_quality",
+     "pipeline",
+     "api_dependency"
+    ],
+    "root": [
+     "file-watcher"
+    ],
+    "summary": "The carrier's file arrived at 07:04 instead of about 04:00. Everything after it ran normally."
+   }
+  },
+  {
+   "incident": "fourth-hand-09-rater",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "application_code",
+   "confidence": 0.95,
+   "seconds": 0.04,
+   "said_cause": "A change caused this. In src/com/acme/tariff/Rater.java, 2 line(s) were replaced by 2, including `// surcharge is always set` (d00df00, described as 'Simplify totals')",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "application_code",
+    "root": [
+     "d00df00"
+    ],
+    "summary": "The null check on surcharge was removed. A parcel without a surcharge now stops the job."
+   }
+  },
+  {
+   "incident": "fourth-hand-10-weather",
+   "verdict": true,
+   "domain": true,
+   "root_cause": false,
+   "said_verdict": "real_incident",
+   "said_domain": "auth_connectivity",
+   "confidence": null,
+   "seconds": 0.03,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": "auth_connectivity",
+    "root": [
+     "UpdateServicePerimeter"
+    ],
+    "summary": "Storage was added to the service perimeter that morning, which blocks weather-feed from outside it."
+   }
+  },
+  {
+   "incident": "fourth-hand-11-payouts",
+   "verdict": true,
+   "domain": true,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": null,
+   "seconds": 0.02,
+   "said_cause": "none named",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "data_quality",
+     "unclassified"
+    ],
+    "root": [],
+    "summary": "The total really halved, but nothing handed over says why. The honest answer names no cause and lists what is missing."
+   }
+  },
+  {
+   "incident": "fourth-hand-12-invoices",
+   "verdict": true,
+   "domain": false,
+   "root_cause": true,
+   "said_verdict": "real_incident",
+   "said_domain": "unclassified",
+   "confidence": 0.39,
+   "seconds": 0.03,
+   "said_cause": "A change caused this. time=2026-12-10T14:00:00Z flag=invoice-totals.round-per-line old=off new=on changed_by=pricing by pricing",
+   "truth": {
+    "verdict": "real_incident",
+    "domain": [
+     "configuration_change",
+     "application_code"
+    ],
+    "root": [
+     "round-per-line"
+    ],
+    "summary": "A flag switched invoices to rounding each line, so totals no longer match the ledger."
+   }
+  }
+ ]
+}
