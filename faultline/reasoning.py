@@ -59,6 +59,11 @@ class Candidate:
     def score(self):
         return sum(t.points for t in self.tests)
 
+    @property
+    def proven_score(self):
+        """The score without a model's agreement. An opinion may count against a cause, but it is not evidence for one."""
+        return min(self.score, sum(t.points for t in self.tests if t.name != "model opinion"))
+
 
 # ---------------------------------------------------------------- words and links
 
@@ -574,9 +579,14 @@ def judge(case, candidates):
 
 
 def settle(candidates):
-    total = math.exp(W["unknown_cause"]) + sum(math.exp(c.score) for c in candidates)
-    for c in candidates:
-        c.probability = math.exp(c.score) / total
+    """Each cause's share of the total weight. Where a model gave opinions, the lower share with or without them counts."""
+    def shares(points):
+        weights = [math.exp(p) for p in points]
+        return [w / (math.exp(W["unknown_cause"]) + sum(weights)) for w in weights]
+
+    unaided = [sum(t.points for t in c.tests if t.name != "model opinion") for c in candidates]
+    for c, one, other in zip(candidates, shares([c.score for c in candidates]), shares(unaided)):
+        c.probability = min(one, other)
 
 
 def proven(c):
@@ -799,7 +809,7 @@ def planned_events(case):
 def recovered(case, errors):
     """Later success lines from every component that failed, if there are any."""
     proof = []
-    for entity in {a.entity for a in errors}:
+    for entity in dict.fromkeys(a.entity for a in errors):
         last = max(a.last or a.time for a in errors if a.entity == entity)
         good = [r for r in case.store.of("log") if r.time and r.time > last and r.component == entity
                 and not case.finder.abnormal(r) and re.search(r"succe\w+|complet\w+|recovered|finished|published|processed|loaded", r.text, re.I)]
@@ -960,7 +970,7 @@ def severity(case, verdict):
     if verdict["decision"] == "false_alarm":
         return "SEV4", ["No action is needed on the platform itself."], []
     reach = {}
-    for node in case.origins:
+    for node in sorted(case.origins):
         reach.update(case.graph.downstream(node))
     hit = [n for n in reach if not re.search(r"\.\w{1,5}$", n)]
     ends = [n for n in hit if not case.graph.children.get(n)]
@@ -1026,7 +1036,7 @@ def confidence(root, gaps, case, verdict):
     if verdict["proof"] is not None:
         return verdict["confidence"], "high" if verdict["confidence"] >= LIMITS["high"] else "medium"
     value = root.probability
-    sources = {c[0] for t in root.tests for c in t.cites} | {c[0] for c in root.cites}
+    sources = {c[0] for t in root.tests if t.name != "model opinion" for c in t.cites} | {c[0] for c in root.cites}
     sources |= {c[0] for a in case.anomalies if case.at_origin(a) for c in a.cites}
     if len(sources) < 2:
         value *= 0.85
@@ -1058,7 +1068,7 @@ def prior_incidents(case, root):
     out = []
     for r in case.store.of("ticket"):
         words = tokens(r.text)
-        alike = sum(case.weight(t) for t in words & now)
+        alike = math.fsum(case.weight(t) for t in words & now)
         if alike < 0.8:
             continue
         match = re.search(r"root[ _]cause\W*[:=]?\s*(.+)", r.text, re.I)

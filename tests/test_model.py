@@ -94,6 +94,25 @@ class ModelTest(FolderCase):
         self.assertEqual(self.scores(report), self.scores(plain))
         self.assertTrue(any("about the failure itself" in s["result"] for s in trace if s["tool"] == "ask_model"))
 
+    def test_agreement_does_not_make_the_report_more_sure_but_doubt_makes_it_less_sure(self):
+        """Seen with qwen3:4b: it agreed with a wrong cause, and the confidence went up without any new evidence."""
+        def say(**views):
+            return {"opinions": [{"hypothesis": h, "explains": v, "because": "x", "evidence": "E1", "quote": "orders_daily"} for h, v in views.items()]}
+        before = self.plain["root_cause"]["confidence"]
+        agrees, _ = self.serve(say(H1="yes", H2="no", H3="no"))
+        self.assertEqual(investigate(self.root, agrees)[0]["root_cause"]["confidence"], before)
+        doubts, _ = self.serve(say(H1="no", H2="yes"))
+        self.assertLess(investigate(self.root, doubts)[0]["root_cause"]["confidence"], before)
+
+    def test_agreement_does_not_get_a_weak_cause_named(self):
+        self.put("bundle.json", {
+            "alert": {"name": "stock_levels job failed", "triggered_at": "2026-12-06T04:00:00Z", "entity": "stock_levels"},
+            "logs": [test_investigate.entry("2026-12-06T03:00:04Z", "ERROR", "stock_levels", "job stopped with exit status 1")],
+            "audit": [{"timestamp": "2026-12-01T11:00:00Z", "methodName": "UpdateBucket", "resourceName": "website-assets", "detail": "changed colour theme"}]})
+        self.assertIsNone(investigate(self.root)[0]["root_cause"])
+        model, _ = self.serve({"opinions": [{"hypothesis": h, "explains": "yes", "because": "x", "evidence": "E1", "quote": "stock_levels"} for h in ("H1", "H2")]})
+        self.assertIsNone(investigate(self.root, model)[0]["root_cause"])
+
     def test_the_same_opinion_repeated_counts_once(self):
         one = {"hypothesis": "H1", "explains": "no", "because": "x", "evidence": "E1", "quote": "orders_daily"}
         model, _ = self.serve({"opinions": [one] * 9, "searches": ["bigquery"]})

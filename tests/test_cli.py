@@ -1,6 +1,7 @@
 """The command as a judge would run it, in its own process with the read-only guard on."""
 import hashlib
 import json
+import os
 import subprocess
 import sys
 
@@ -43,6 +44,24 @@ class CliTest(FolderCase):
         everything = "".join(p.read_text("utf-8") for p in folder.iterdir()) + done.stdout
         self.assertNotIn("hunter2pass", everything)
         self.assertNotIn("priya@corp.example", everything)
+
+    def test_the_report_does_not_depend_on_pythons_random_ordering(self):
+        """Python shuffles sets differently in every process, so this needs separate processes."""
+        steps = ["fetch_rides", "clean_rides", "price_rides", "publish_rides"]
+        lines = [f"2026-12-0{d}T03:0{i}:00Z INFO {s} finished rows=50{i}" for d in range(1, 6) for i, s in enumerate(steps)]
+        lines += [f"2026-12-06T03:0{i}:00Z ERROR {s} failed: connection reset by peer" for i, s in enumerate(steps)]
+        lines += [f"2026-12-06T03:1{i}:00Z INFO {s} finished rows=50{i}" for i, s in enumerate(steps)]
+        self.put("jobs.log", "\n".join(lines))
+        self.put("alert.json", {"alert": "rides pipeline failed", "job": "fetch_rides", "fired_at": "2026-12-06T03:05:00Z"})
+        reports = set()
+        for seed in "1234":
+            out = self.root.parent / f"out{seed}"
+            subprocess.run([sys.executable, "-m", "faultline", "investigate", str(self.root), "--out", str(out)], check=True,
+                           capture_output=True, env={**os.environ, "PYTHONHASHSEED": seed})
+            report = json.loads((out / self.root.name / "diagnosis.json").read_text("utf-8"))
+            del report["usage"]["seconds"]
+            reports.add(json.dumps(report))
+        self.assertEqual(len(reports), 1)
 
     def test_it_refuses_to_write_inside_the_evidence(self):
         self.put("signal.json", {"alert": "x", "fired_at": "2026-12-06T04:00:00Z"})

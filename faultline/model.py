@@ -5,6 +5,7 @@ Nothing the model says is used unless it quotes evidence word for word, and its 
 """
 import hashlib
 import json
+import math
 import os
 import re
 import urllib.error
@@ -172,7 +173,7 @@ def search_text(case, book, query, why):
     scored = []
     for r in case.store.records:
         low = r.text.lower()
-        score = sum(max(case.weight(w), 0.1) for w in wanted if w in low)
+        score = math.fsum(max(case.weight(w), 0.1) for w in wanted if w in low)
         if score:
             when = abs((r.time - case.onset).total_seconds()) if r.time and case.onset else 1e12
             scored.append((-score, when, r.source, r.locator))

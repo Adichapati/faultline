@@ -1,4 +1,5 @@
 """Runs one investigation from signal to diagnosis and stops at the human approval gate."""
+import math
 import re
 import time
 from datetime import timedelta
@@ -226,7 +227,7 @@ def choose_root(ranked, verdict):
     best = ranked[0] if ranked else None
     if verdict["kind"] == "transient":
         best = next((c for c in ranked if c.kind == "condition"), None)
-    if best and best.score >= LIMITS["min_cause_score"] and best.probability >= LIMITS["report_cause_at"]:
+    if best and best.proven_score >= LIMITS["min_cause_score"] and best.probability >= LIMITS["report_cause_at"]:
         return best
     return None
 
@@ -294,7 +295,7 @@ def linked_config(case, root):
         value = {str(r.fields["value"]).lower()}
         strong = [t for t in pair | value if t in symptom and (t in root.shared or "=" in t) and case.weight(t) > 0.3]
         if strong and r.source not in root.files and short(case.store, r.source) not in root.files:
-            out.append((sum(case.weight(t) for t in strong), r))
+            out.append((math.fsum(case.weight(t) for t in strong), r))
     return [r for _, r in sorted(out, key=lambda p: (-p[0], p[1].source, p[1].locator))[:2]]
 
 
